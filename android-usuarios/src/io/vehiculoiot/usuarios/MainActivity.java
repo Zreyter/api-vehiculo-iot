@@ -3,6 +3,7 @@ package io.vehiculoiot.usuarios;
 import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.widget.ImageView;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.GradientDrawable;
@@ -71,25 +72,96 @@ public final class MainActivity extends Activity {
         login();
     }
 
+    private GradientDrawable surface(int color, int border, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(color);
+        shape.setCornerRadius(dp(radius));
+        if (border != 0) shape.setStroke(dp(1), border);
+        return shape;
+    }
+
+    private TextView label(String value, int size, int color) {
+        TextView text = new TextView(this);
+        text.setText(value);
+        text.setTextSize(size);
+        text.setTextColor(color);
+        text.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        return text;
+    }
+
     private void page(String title) {
         screenVersion++;
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(243, 241, 233));
-        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+        arm = null;
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.rgb(243,241,233));
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
                 return insets;
             }
         });
-        content = new LinearLayout(this);
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(16);
+        header.setPadding(dp(12), dp(8), dp(12), dp(8));
+        header.setBackgroundColor(Color.rgb(22,44,37));
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(getResources().getIdentifier("mando", "drawable", getPackageName()));
+        icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        header.addView(icon, new LinearLayout.LayoutParams(dp(32),dp(32)));
+        TextView brand = label("  Excavadora IoT",17,Color.WHITE);
+        brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
+        if(vehicle>0) {
+            Button stop = new Button(this);
+            stop.setText("DETENER");
+            stop.setTextColor(Color.WHITE);
+            stop.setTextSize(14);
+            stop.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+            stop.setGravity(17);
+            stop.setPadding(dp(14),dp(9),dp(14),dp(9));
+            stop.setBackground(surface(Color.rgb(139,51,42),Color.rgb(170,87,72),8));
+            stop.setBackgroundTintList(null);
+            stop.setContentDescription("DETENER y desarmar el mando");
+            stop.setOnClickListener(v -> {
+                if (armed) command(0,0,false);
+                disconnect();
+                status.setText("Mando desarmado. Sin confirmación física de detención.");
+            });
+            header.addView(stop,-2,dp(52));
+        }
+        root.addView(header,-1,-2);
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        content=new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        int padding = dp(20);
-        content.setPadding(padding, padding, padding, padding);
+        content.setPadding(dp(10),dp(10),dp(10),dp(10));
         scroll.addView(content);
-        setContentView(scroll);
-        text(title, 27);
-        status = text("", 16);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        TextView heading=text(title,22);
+        heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        status=text("",13);
+        status.setTextColor(Color.rgb(88,103,91));
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        TextView footer=label("José Efren Quintanilla Morales · ITP",10,Color.rgb(88,103,91));
+        footer.setGravity(17);footer.setPadding(0,dp(6),0,dp(6));
+        root.addView(footer,-1,-2);
+        setContentView(root);
+    }
+
+    private LinearLayout card(String title) {
+        LinearLayout box=new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10),dp(9),dp(10),dp(9));
+        box.setBackground(surface(Color.rgb(255,253,246),Color.rgb(217,216,204),12));
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
+        params.setMargins(0,dp(6),0,dp(6));
+        content.addView(box,params);
+        TextView heading=label(title,14,Color.rgb(31,49,40));
+        heading.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
+        box.addView(heading,-1,-2);
+        return box;
     }
 
     private int dp(int value) {
@@ -116,15 +188,18 @@ public final class MainActivity extends Activity {
         button.setText(label);
         button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setTextSize(14);
-        button.setTextColor(Color.rgb(255, 253, 246));
+        button.setTextColor(Color.rgb(31,49,40));
         GradientDrawable surface = new GradientDrawable();
-        surface.setColor(label.equals("DETENER") ? Color.rgb(174, 43, 43) : Color.rgb(22, 44, 37));
-        surface.setCornerRadius(dp(14));
+        surface.setColor(Color.WHITE);
+        surface.setStroke(dp(1),Color.rgb(191,198,184));
+        surface.setCornerRadius(dp(8));
         button.setBackground(surface);
         button.setPadding(dp(8), dp(10), dp(8), dp(10));
         button.setBackgroundTintList(null);
         button.setAllCaps(false);
-        button.setMinHeight(dp(54));
+        button.setMinHeight(dp(44));
+        button.setMinimumHeight(dp(44));
+        button.setStateListAnimator(null);
         LinearLayout.LayoutParams layout = parent == content
                 ? new LinearLayout.LayoutParams(-1, -2)
                 : new LinearLayout.LayoutParams(0, -2, 1);
@@ -261,23 +336,26 @@ public final class MainActivity extends Activity {
     private void controls(int id, String name) {
         vehicle = id;
         page(name);
-        button("Mis vehículos", () -> { disconnect(); vehicles(); });
-        arm = button("Activar mando", this::activate);
-        Button stop = button("DETENER", () -> { disconnect(); status.setText("Mando desarmado."); });
-        stop.setTextColor(Color.WHITE);
+        LinearLayout toolbar=card("Modo de control");
+        LinearLayout tools=new LinearLayout(this);
+        toolbar.addView(tools,-1,-2);
+        button(tools,"Mis vehículos",() -> {disconnect();vehicles();});
+        arm=button(tools,"Manual · Joysticks",this::activate);
+        arm.setBackground(surface(Color.rgb(238,242,232),Color.rgb(203,214,198),8));
+        TextView hint=label("Mantén el joystick para mover. Suelta para solicitar la detención.",12,Color.rgb(88,103,91));
+        toolbar.addView(hint,-1,-2);
         status.setText("Mando desarmado.");
-        text("Mantén y mueve las palancas para controlar", 15);
-        LinearLayout sticks = row();
-        joystick(sticks, "Desplazamiento", 2, 3, 10, 13);
-        joystick(sticks, "Pala", 11, 12, 1, 4);
-        text("Funciones", 19);
-        LinearLayout row = row();
-        quick(row, "Silencio", 5, 0);
-        quick(row, "Velocidad", 6, 0);
-        quick(row, "Luces", 7, 0);
-        row = row();
-        quick(row, "Encender", 9, 200);
-        quick(row, "Apagar", 9, 2000);
+        LinearLayout sticks=row();
+        joystick(sticks,"Vehículo",2,3,10,13);
+        joystick(sticks,"Pala",11,12,1,4);
+        LinearLayout functions=card("Funciones");
+        LinearLayout row=new LinearLayout(this);functions.addView(row,-1,-2);
+        quick(row,"Silencio",5,0);
+        quick(row,"Velocidad",6,0);
+        quick(row,"Luces",7,0);
+        row=new LinearLayout(this);functions.addView(row,-1,-2);
+        quick(row,"Encender",9,200);
+        quick(row,"Apagar",9,2000);
     }
 
     private LinearLayout row() {
@@ -289,7 +367,11 @@ public final class MainActivity extends Activity {
     private void joystick(LinearLayout parent, String label, int up, int down, int left, int right) {
         LinearLayout group = new LinearLayout(this);
         group.setOrientation(LinearLayout.VERTICAL);
-        parent.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams cardLayout=new LinearLayout.LayoutParams(0,-2,1);
+        cardLayout.setMargins(dp(3),dp(6),dp(3),dp(6));
+        group.setBackground(surface(Color.rgb(255,253,246),Color.rgb(217,216,204),12));
+        group.setPadding(dp(5),dp(8),dp(5),dp(8));
+        parent.addView(group,cardLayout);
         TextView title = new TextView(this);
         title.setText(label);
         title.setTextColor(Color.rgb(31,49,40));
@@ -301,13 +383,20 @@ public final class MainActivity extends Activity {
             float x, y;
             int code;
             boolean touching;
+            { setContentDescription("Palanca de " + label + ". Mantén y arrastra para mover; suelta para detener."); }
             @Override protected void onDraw(Canvas canvas) {
                 float cx = getWidth()/2f, cy = getHeight()/2f;
                 float radius = Math.min(cx,cy)-dp(12);
-                paint.setColor(Color.rgb(217,216,204));
+                paint.setColor(Color.rgb(180,192,173));
                 canvas.drawCircle(cx,cy,radius,paint);
-                paint.setColor(Color.rgb(255,253,246));
-                canvas.drawCircle(cx,cy,radius-dp(3),paint);
+                paint.setColor(Color.rgb(232,237,226));
+                canvas.drawCircle(cx,cy,radius-dp(2),paint);
+                paint.setColor(Color.rgb(220,229,213));
+                canvas.drawCircle(cx,cy,radius*.68f,paint);
+                paint.setColor(Color.rgb(231,237,223));
+                canvas.drawCircle(cx,cy,radius*.49f,paint);
+                paint.setColor(Color.rgb(241,244,237));
+                canvas.drawCircle(cx,cy,radius*.24f,paint);
                 paint.setColor(Color.rgb(88,103,91));
                 paint.setTextSize(dp(18)); paint.setTextAlign(Paint.Align.CENTER);
                 canvas.drawText("↑",cx,cy-radius+dp(24),paint);
@@ -315,9 +404,12 @@ public final class MainActivity extends Activity {
                 canvas.drawText("←",cx-radius+dp(20),cy+dp(5),paint);
                 canvas.drawText("→",cx+radius-dp(20),cy+dp(5),paint);
                 paint.setColor(Color.rgb(22,44,37));
-                canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,radius*.30f,paint);
-                paint.setColor(Color.rgb(242,180,65));
-                canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,dp(6),paint);
+                canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,radius*.28f,paint);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(3));
+                paint.setColor(Color.rgb(109,138,107));
+                canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,radius*.28f,paint);
+                paint.setStyle(Paint.Style.FILL);
             }
             @Override public boolean onTouchEvent(MotionEvent event) {
                 int action=event.getActionMasked();
@@ -340,7 +432,10 @@ public final class MainActivity extends Activity {
                 if(code!=next) {code=next;command(code,0,true);}
                 invalidate();return true;
             }
-        }, new LinearLayout.LayoutParams(-1,dp(190)));
+        }, new LinearLayout.LayoutParams(-1,dp(176)));
+        TextView legend=label(up==2?"↑ Avanza   ↓ Retrocede\n← → Gira":"↑ Agarra   ↓ Suelta\n← → Gira",11,Color.rgb(88,103,91));
+        legend.setGravity(17);legend.setPadding(0,0,0,dp(8));
+        group.addView(legend,-1,-2);
     }
 
     private void held(LinearLayout row, String label, int code) {
@@ -385,6 +480,7 @@ public final class MainActivity extends Activity {
                     if (socket != this) return;
                     connected = true;
                     armed = true;
+                    arm.setBackground(surface(Color.rgb(242,180,65),Color.rgb(213,148,45),8));
                     status.setText("Mando activo.");
                 });
             }
@@ -422,7 +518,7 @@ public final class MainActivity extends Activity {
             JSONObject result = reply.optJSONObject("datos");
             if (result == null || result.optBoolean("cancelado")) return;
             status.setText(result.optBoolean("orden_enviada")
-                    ? "Orden enviada al dispositivo."
+                    ? "Orden enviada. Sin confirmación física del dispositivo."
                     : "Orden recibida sin confirmación del dispositivo.");
         } catch (org.json.JSONException error) { fail("Respuesta del mando inválida."); }
     }
@@ -446,7 +542,7 @@ public final class MainActivity extends Activity {
             lastCommandId = id;
             Runnable deadline = () -> {
                 deadlines.remove(id);
-                if (id == lastCommandId && armed) fail("La API no confirmó la orden. Mando desarmado.");
+                if (id == lastCommandId && armed) fail("La API no respondió a la solicitud. Mando desarmado.");
             };
             deadlines.put(id, deadline);
             main.postDelayed(deadline, 4000);
@@ -473,7 +569,10 @@ public final class MainActivity extends Activity {
         WebSocketClient previous = socket;
         socket = null;
         if (previous != null) previous.close();
-        if (arm != null) arm.setEnabled(true);
+        if (arm != null) {
+            arm.setEnabled(true);
+            arm.setBackground(surface(Color.rgb(238,242,232),Color.rgb(203,214,198),8));
+        }
     }
 
     @Override protected void onPause() {

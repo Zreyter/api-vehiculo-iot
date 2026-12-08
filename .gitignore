@@ -16,3 +16,9 @@ firmware/**/build/
 desktop/node_modules/
 desktop/dist/
 desktop/assets/panel/
+
+# Firma Android privada y artefactos intermedios.
+*.jks
+*.keystore
+*.p12
+android-usuarios/build/

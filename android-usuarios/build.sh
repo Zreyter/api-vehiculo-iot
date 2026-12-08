@@ -25,7 +25,7 @@ fi
 "$build_tools/d8" --min-api 24 --lib "$platform" --output "$work/dex" "$work/websocket.jar" "$work/slf4j.jar" $(find "$work/classes" -name '*.class')
 (cd "$work/dex" && zip -q "$work/base.apk" classes.dex)
 "$build_tools/zipalign" -f 4 "$work/base.apk" "$work/aligned.apk"
-output=../control-iot/assets/downloads/Mando-IoT-Usuarios-1.1.apk
+output=../control-iot/assets/downloads/Mando-IoT-Usuarios-1.2.apk
 "$build_tools/apksigner" sign --ks "$MANDO_KEYSTORE" --ks-key-alias "$MANDO_KEY_ALIAS" \
   --ks-pass env:MANDO_KEYSTORE_PASSWORD --out "$output" "$work/aligned.apk"
 "$build_tools/apksigner" verify "$output"

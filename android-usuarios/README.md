@@ -1,6 +1,6 @@
-# Mando IoT Usuarios 1.9
+# Mando IoT Usuarios 1.10
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.9, código 10).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.10, código 11).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
@@ -30,11 +30,17 @@ se evita mezclar su entrega con la de Autofill. Android entrega los valores al
 formulario mediante el servicio de autocompletado elegido por el usuario,
 independientemente de su marca. **Usar contraseña guardada** solicita ese mismo
 servicio; si no hay uno activo, ofrece el selector explícito de Credential Manager.
-No se guarda la contraseña en preferencias ni archivos ni se envía a la API
-hasta pulsar **Iniciar sesión**. Tras un acceso válido se cierra explícitamente
+La contraseña solo se envía a la API al pulsar **Iniciar sesión**. Tras un acceso válido se cierra explícitamente
 el contexto de Autofill. Cancelar conserva lo escrito manualmente.
 El sitio publica `/.well-known/assetlinks.json` con la firma original para asociar
 sus credenciales con esta app.
+
+La opción **Recordar usuario y contraseña** está desactivada inicialmente. Tras
+un inicio de sesión válido guarda ambos valores cifrados con AES-GCM y una
+clave de Android Keystore del dispositivo. Al abrir de nuevo la app se rellenan
+ambos campos; se sigue pulsando **Iniciar sesión** para entrar. Desmarcar la
+opción elimina el acceso guardado. Si se pierde la clave o el dato es ilegible,
+se elimina el registro y se permite escribir de nuevo.
 
 - **Manual:** las dos palancas y las funciones Silencio, Velocidad, Luces,
   Encender y Apagar. Los códigos y pulsos existentes se conservan.
@@ -98,6 +104,9 @@ la entrega por Autofill, la solicitud al servicio elegido, cancelación del
 selector explícito y rechazo de respuestas atrasadas. Las pruebas de movimiento
 comprueban los ocho códigos, pérdida y cambio de gesto, zona neutra, límites y
 palabra Kiwi.
+Cuatro pruebas de acceso recordado comprueban cifrado y lectura, borrado, pérdida
+de clave y fallo de cifrado. `RememberedLoginDeviceTest` comprueba Android
+Keystore, la restauración de los campos y el borrado al desmarcar la opción.
 
 `AutofillContractTest` usa un emulador Android 16 y un `AutofillService` de prueba
 incluido únicamente en la APK de instrumentación. Comprueba la estructura que

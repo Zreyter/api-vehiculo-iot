@@ -19,4 +19,10 @@
         android:importantForAutofill="yes" android:singleLine="true" android:maxLines="1"
         android:imeOptions="actionDone" android:fontFamily="sans-serif"
         android:textColor="#1f3128" android:textColorHint="#58675b" />
+    <CheckBox
+        android:id="@+id/login_remember"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="48dp" android:text="@string/login_remember"
+        android:fontFamily="sans-serif" android:textColor="#1f3128"
+        android:importantForAutofill="no" />
 </LinearLayout>

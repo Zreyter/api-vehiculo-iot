@@ -314,6 +314,11 @@ public final class MainActivity extends ComponentActivity {
         // Inflar el formulario completo asigna IDs, tipos y pistas antes de adjuntarlo.
         getLayoutInflater().inflate(R.layout.login_fields,content,true);
         EditText mail=findViewById(R.id.login_email),password=findViewById(R.id.login_password);
+        RememberedLogin remembered=new RememberedLogin(this);
+        RememberedLogin.Entry entry=remembered.read();
+        android.widget.CheckBox remember=findViewById(R.id.login_remember);
+        if(entry!=null) { mail.setText(entry.username);password.setText(entry.password);remember.setChecked(true); }
+        remember.setOnCheckedChangeListener((view,checked) -> { if(!checked)remembered.clear(); });
         final int loginVersion=screenVersion;
         Button saved=button("Usar contraseña guardada",null);
         saved.setId(R.id.login_saved_password);
@@ -348,11 +353,15 @@ public final class MainActivity extends ComponentActivity {
                     throw new IllegalStateException("Usa una cuenta de usuario con vehículos asignados.");
                 }
                 token = session.getString("token");
+                boolean stored=true;
+                if(remember.isChecked())stored=remembered.save(email,secret);
+                else remembered.clear();
                 if (Build.VERSION.SDK_INT >= 26) {
                     AutofillManager autofill = getSystemService(AutofillManager.class);
                     if (autofill != null) autofill.commit();
                 }
                 vehicles();
+                if(!stored)status.setText("Sesión iniciada. No se pudo guardar el acceso en este dispositivo.");
             }, () -> enter.setEnabled(true));
         });
     }

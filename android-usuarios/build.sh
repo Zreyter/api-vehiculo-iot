@@ -18,6 +18,6 @@ certificate=$("$build_tools/apksigner" verify --print-certs "$work/signed.apk")
 expected=2859fec97082924edeba22a4840e9783fe45841f91caf9c2eb2f38dd2f7bf3df
 grep -q "certificate SHA-256 digest: $expected" <<< "$certificate" || { echo 'Firma distinta de la original; publicación cancelada.' >&2; exit 1; }
 "$build_tools/zipalign" -c -P 16 4 "$work/signed.apk"
-output=../control-iot/assets/downloads/Mando-IoT-Usuarios-1.9.apk
+output=../control-iot/assets/downloads/Mando-IoT-Usuarios-1.10.apk
 cp "$work/signed.apk" "$output"
 (cd "$(dirname "$output")" && sha256sum "$(basename "$output")" > "$(basename "$output").sha256")

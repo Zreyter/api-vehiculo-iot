@@ -27,7 +27,7 @@ public class LoginAutofillTest {
             assertNotNull(email); assertNotNull(password);
             assertEquals(View.IMPORTANT_FOR_AUTOFILL_YES,email.getImportantForAutofill());
             assertEquals(View.IMPORTANT_FOR_AUTOFILL_YES,password.getImportantForAutofill());
-            assertArrayEquals(new String[]{View.AUTOFILL_HINT_USERNAME,View.AUTOFILL_HINT_EMAIL_ADDRESS},email.getAutofillHints());
+            assertArrayEquals(new String[]{View.AUTOFILL_HINT_USERNAME},email.getAutofillHints());
             // Android 15 puede agregar "passwordAuto" además de la indicación explícita.
             assertTrue(java.util.Arrays.asList(password.getAutofillHints()).contains(View.AUTOFILL_HINT_PASSWORD));
             email.autofill(AutofillValue.forText("usuario@example.test"));
@@ -71,18 +71,18 @@ public class LoginAutofillTest {
         assertEquals("guardado@example.test",((EditText)activity.findViewById(R.id.login_email)).getText().toString());
         assertEquals("selected-test-password",((EditText)activity.findViewById(R.id.login_password)).getText().toString());
     }
-    @Test public void nativeCredentialSuggestionsFromEitherFieldFillBothFields() {
+    @Test public void fieldsExposeStandardAutofillWithoutPendingCredentialRequests() {
         try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity=controller.get();
-            for(int id:new int[]{R.id.login_email,R.id.login_password}) {
-                ((EditText)activity.findViewById(R.id.login_email)).setText("");
-                ((EditText)activity.findViewById(R.id.login_password)).setText("");
-                androidx.credentials.PendingGetCredentialRequest pending=CredentialManagerViewHandler.getPendingGetCredentialRequest(activity.findViewById(id));
-                assertNotNull(pending);
-                assertTrue(pending.getRequest().getCredentialOptions().get(0) instanceof androidx.credentials.GetPasswordOption);
-                pending.getCallback().invoke(credential());
-                assertFilled(activity);
+            EditText email=activity.findViewById(R.id.login_email),password=activity.findViewById(R.id.login_password);
+            for(EditText field:new EditText[]{email,password}) {
+                assertEquals(View.AUTOFILL_TYPE_TEXT,field.getAutofillType());
+                assertTrue(field.isEnabled());assertEquals(1,field.getMaxLines());
+                assertNull(CredentialManagerViewHandler.getPendingGetCredentialRequest(field));
             }
+            assertEquals(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,email.getInputType());
+            assertEquals(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,password.getInputType());
+            assertEquals(R.id.login_password,email.getNextFocusForwardId());
         }
     }
     @Test public void savedPasswordSelectionSurvivesPauseAndFillsBothOnReturn()throws Exception {
@@ -108,11 +108,10 @@ public class LoginAutofillTest {
     @Test public void lateCredentialResultsCannotFillARebuiltLoginScreen()throws Exception {
         try(ActivityController<MainActivity> controller=Robolectric.buildActivity(MainActivity.class).setup()) {
             MainActivity activity=controller.get();Picker picker=picker(activity);
-            androidx.credentials.PendingGetCredentialRequest old=CredentialManagerViewHandler.getPendingGetCredentialRequest(activity.findViewById(R.id.login_email));
             activity.findViewById(R.id.login_saved_password).performClick();
             java.lang.reflect.Method login=MainActivity.class.getDeclaredMethod("login");login.setAccessible(true);login.invoke(activity);
             assertTrue(picker.signal.isCanceled());
-            picker.callback.selected(credential());old.getCallback().invoke(credential());
+            picker.callback.selected(credential());
             assertEquals("",((EditText)activity.findViewById(R.id.login_email)).getText().toString());
             assertEquals("",((EditText)activity.findViewById(R.id.login_password)).getText().toString());
         }

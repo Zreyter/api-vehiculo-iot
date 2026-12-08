@@ -1,6 +1,6 @@
-# Mando IoT Usuarios 1.8
+# Mando IoT Usuarios 1.9
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.8, código 9).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.9, código 10).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
@@ -20,27 +20,21 @@ Estos indicadores representan órdenes solicitadas, no confirmaciones físicas.
 
 ## Acceso y modos de movimiento
 
-Los campos de acceso tienen IDs de recurso estables, indicaciones de usuario y
-contraseña para Autofill y cierre explícito del contexto tras un acceso válido.
-No se guarda la contraseña en preferencias ni en archivos. El sitio publica
-`/.well-known/assetlinks.json` con la firma original para asociar sus credenciales
-con esta app. El proveedor de autollenado sigue siendo el elegido por el usuario.
-Cuando Opera está seleccionado como servicio de autocompletado, la versión 1.8
-usa directamente AutofillManager y el botón **Autocompletar con Opera** solicita
-el llenado del formulario al servicio de Opera. En este caso se retiran las
-solicitudes de Credential Manager de ambos campos para evitar que Android 15/16
-redirija la selección al proveedor de credenciales. Se conservan las mismas vistas
-y sus IDs al regresar de la autenticación de Opera, y se vuelve a detectar el
-proveedor al reanudar la app.
+Los campos de acceso son `EditText` estándar declarados en `res/layout/login_fields.xml`.
+IDs de recurso, tipo de entrada, una sola línea y pistas `username`/`password`
+quedan definidos antes de adjuntar el formulario a la pantalla. La estructura
+se crea en `onCreate` y no se modifica al regresar de la autenticación del gestor.
 
-Con otros proveedores, cada campo declara una solicitud de Credential Manager:
-su callback coloca explícitamente el correo y la contraseña seleccionados en
-ambos campos. El botón **Usar contraseña guardada** abre el mismo proveedor
-mediante la API nativa, como alternativa a las sugerencias del teclado. La
-selección puede pausar la actividad sin perderse; las respuestas atrasadas de
-una pantalla anterior se descartan. Cancelar conserva lo escrito manualmente.
-La app no inicia sesión ni envía la contraseña a la API hasta pulsar **Iniciar
-sesión**. Google confirmó la asociación pública sitio/app durante esta entrega.
+Desde 1.9, los campos no declaran solicitudes pendientes de Credential Manager:
+se evita mezclar su entrega con la de Autofill. Android entrega los valores al
+formulario mediante el servicio de autocompletado elegido por el usuario,
+independientemente de su marca. **Usar contraseña guardada** solicita ese mismo
+servicio; si no hay uno activo, ofrece el selector explícito de Credential Manager.
+No se guarda la contraseña en preferencias ni archivos ni se envía a la API
+hasta pulsar **Iniciar sesión**. Tras un acceso válido se cierra explícitamente
+el contexto de Autofill. Cancelar conserva lo escrito manualmente.
+El sitio publica `/.well-known/assetlinks.json` con la firma original para asociar
+sus credenciales con esta app.
 
 - **Manual:** las dos palancas y las funciones Silencio, Velocidad, Luces,
   Encender y Apagar. Los códigos y pulsos existentes se conservan.
@@ -99,19 +93,32 @@ Certificado original, SHA-256:
 ## Verificación de esta entrega
 
 El proceso de entrega ejecuta `testDebugUnitTest`, `lintRelease` y
-`assembleRelease`. Las pruebas Android con Robolectric comprueban la escritura
-de valores Autofill y la selección de credenciales en los campos reales en
-Android 8, 15 y 16. Cubren sugerencias de ambos campos, regreso del selector,
-cancelación y respuestas atrasadas con credenciales de prueba. El proveedor
-se sustituye por una selección controlada; no se accede a una cuenta de Google
-real en estas pruebas. Nueve casos adicionales verifican la ruta de Opera en
-Android 9, 15 y 16, incluyendo cambio de proveedor y regreso de autenticación.
-El ensayo con Opera real en el emulador Android 16 no pudo completarse: Opera
-rechazó la arquitectura del emulador, por lo que no constituye una prueba del
-llenado de su gestor. Las pruebas de movimiento comprueban
-los ocho códigos, pérdida y cambio de gesto, zona neutra, límites y palabra Kiwi.
-El script verifica firma y alineación antes de generar la descarga y su
-archivo `.apk.sha256`. La descarga pública se compara con el archivo compilado.
+`assembleRelease`. Robolectric verifica los campos en Android 8, 15 y 16,
+la entrega por Autofill, la solicitud al servicio elegido, cancelación del
+selector explícito y rechazo de respuestas atrasadas. Las pruebas de movimiento
+comprueban los ocho códigos, pérdida y cambio de gesto, zona neutra, límites y
+palabra Kiwi.
+
+`AutofillContractTest` usa un emulador Android 16 y un `AutofillService` de prueba
+incluido únicamente en la APK de instrumentación. Comprueba la estructura que
+recibe el servicio, pulsa su selección mediante UI Automator, abre la actividad
+de autenticación y devuelve un `Dataset` a través del sistema Android. Comprueba
+el llenado de ambos campos desde correo, contraseña y el botón, además de la
+cancelación. Usa datos ficticios y no inicia sesión en la API. No escribe los
+valores directamente en los campos para simular una selección exitosa.
+La versión 1.8 falló las dos selecciones desde campos con ese mismo servicio;
+la corrección superó ambas antes de ampliar la cobertura.
+
+Para ejecutar únicamente estos casos en un emulador de pruebas:
+`gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.vehiculoiot.usuarios.AutofillContractTest`.
+La instrumentación cambia temporalmente el servicio del emulador y lo restaura
+al terminar. `OperaDeviceTest` contiene casos supervisados separados para Opera.
+El ensayo de Opera real en el emulador no pudo completarse por el rechazo de su
+arquitectura. La prueba del contrato Android no demuestra el funcionamiento de
+la interfaz de cada gestor ni sustituye la prueba en el teléfono del usuario.
+
+El script verifica firma y alineación antes de generar la descarga y su archivo
+`.apk.sha256`. La descarga pública se compara con el archivo compilado.
 
 El modelo incluido procede de
 `https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task`.

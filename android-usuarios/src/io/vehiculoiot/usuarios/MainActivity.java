@@ -19,7 +19,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.InputType;
 import android.util.Base64;
 import android.view.MotionEvent;
 import android.view.View;
@@ -84,7 +83,7 @@ public final class MainActivity extends ComponentActivity {
     private Runnable stickExpiry;
     private CancellationSignal savedPasswordRequest;
     private SavedPasswords.Picker savedPasswordPicker = SavedPasswords::choose;
-    private boolean operaAutofillPending;
+    private boolean autofillPending;
     private String inputMode = "manual", pendingMode;
     private int pendingScreen, assistCode, voiceRun;
     private boolean voiceBusy, resumed, permissionReady;
@@ -123,7 +122,7 @@ public final class MainActivity extends ComponentActivity {
     private void page(String title) {
         cancelSavedPasswordRequest();
         screenVersion++;
-        operaAutofillPending=false;
+        autofillPending=false;
         arm = null;
         modeButtons.clear(); quickButtons.clear();
         showRequestedMovement(0,0);
@@ -246,18 +245,6 @@ public final class MainActivity extends ComponentActivity {
         return button;
     }
 
-    private EditText field(String hint, int type) {
-        EditText field = new EditText(this);
-        field.setHint(hint);
-        field.setContentDescription(hint);
-        field.setTextColor(Color.rgb(31,49,40));
-        field.setHintTextColor(Color.rgb(88,103,91));
-        field.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        field.setInputType(type);
-        content.addView(field, -1, -2);
-        return field;
-    }
-
     private interface Result { void accept(String body) throws Exception; }
 
     private void request(String method, String path, JSONObject body, Result done, Runnable failed) {
@@ -324,30 +311,20 @@ public final class MainActivity extends ComponentActivity {
         token = "";
         vehicle = 0;
         page("Mando IoT");
-        content.setId(R.id.login_form);
-        EditText mail = field("Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText password = field("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        mail.setId(R.id.login_email);
-        password.setId(R.id.login_password);
-        mail.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-        password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
-        if (Build.VERSION.SDK_INT >= 26) {
-            mail.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
-            password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
-            mail.setAutofillHints(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_EMAIL_ADDRESS);
-            password.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
-        }
+        // Inflar el formulario completo asigna IDs, tipos y pistas antes de adjuntarlo.
+        getLayoutInflater().inflate(R.layout.login_fields,content,true);
+        EditText mail=findViewById(R.id.login_email),password=findViewById(R.id.login_password);
         final int loginVersion=screenVersion;
         Button saved=button("Usar contraseña guardada",null);
         saved.setId(R.id.login_saved_password);
         saved.setOnClickListener(view -> chooseSavedPassword(mail,password,saved));
-        refreshSavedPasswordProvider();
+
         android.text.TextWatcher filled=new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s,int start,int count,int after) { }
             @Override public void onTextChanged(CharSequence s,int start,int before,int count) { }
             @Override public void afterTextChanged(android.text.Editable value) {
-                if (operaAutofillPending && loginVersion==screenVersion && mail.length()>0 && password.length()>0) {
-                    operaAutofillPending=false;
+                if (autofillPending && loginVersion==screenVersion && mail.length()>0 && password.length()>0) {
+                    autofillPending=false;
                     status.setText("Acceso colocado. Pulsa Iniciar sesión.");
                 }
             }
@@ -398,10 +375,10 @@ public final class MainActivity extends ComponentActivity {
     private void chooseSavedPassword(EditText mail,EditText password,Button saved) {
         cancelSavedPasswordRequest();
         int formVersion=screenVersion;
-        if (SavedPasswords.requestOperaAutofill(this,mail,password,() -> {
+        if (SavedPasswords.requestAutofill(this,mail,() -> {
             if (formVersion != screenVersion) return;
-            operaAutofillPending=true;
-            status.setText("Selecciona tu acceso en el autocompletado de Opera.");
+            autofillPending=true;
+            status.setText("Selecciona tu acceso en tu gestor de contraseñas.");
         })) return;
         CancellationSignal selection=new CancellationSignal();
         savedPasswordRequest=selection;
@@ -430,18 +407,6 @@ public final class MainActivity extends ComponentActivity {
         CancellationSignal previous=savedPasswordRequest;
         savedPasswordRequest=null;
         if (previous != null) previous.cancel();
-    }
-
-    private void refreshSavedPasswordProvider() {
-        EditText mail=findViewById(R.id.login_email),password=findViewById(R.id.login_password);
-        Button saved=findViewById(R.id.login_saved_password);
-        if (mail==null || password==null || saved==null) return;
-        final int version=screenVersion;
-        java.util.function.Consumer<GetCredentialResponse> selected=response -> runOnUiThread(() -> {
-            if (version==screenVersion) fillSavedPassword(response,mail,password);
-        });
-        SavedPasswords.attach(mail,selected);SavedPasswords.attach(password,selected);
-        saved.setText(SavedPasswords.usesOperaAutofill(this) ? "Autocompletar con Opera" : "Usar contraseña guardada");
     }
 
     private void vehicles() {
@@ -934,7 +899,7 @@ public final class MainActivity extends ComponentActivity {
         } catch (org.json.JSONException error) { fail("El plan de voz es inválido. Mando desarmado."); }
     }
 
-    @Override protected void onResume() { super.onResume(); resumed=true; resumePermission(); refreshSavedPasswordProvider(); }
+    @Override protected void onResume() { super.onResume(); resumed=true; resumePermission(); }
 
     @Override protected void onPause() {
         resumed=false;

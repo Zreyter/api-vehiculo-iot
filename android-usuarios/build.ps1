@@ -1,6 +1,6 @@
 param(
     [string]$SdkRoot = $env:ANDROID_SDK_ROOT,
-    [string]$OutputApk = (Join-Path $PSScriptRoot '..\control-iot\assets\downloads\Mando-IoT-Usuarios-1.4.apk')
+    [string]$OutputApk = (Join-Path $PSScriptRoot '..\control-iot\assets\downloads\Mando-IoT-Usuarios-1.5.apk')
 )
 $ErrorActionPreference = 'Stop'
 foreach ($name in 'MANDO_KEYSTORE', 'MANDO_KEY_ALIAS', 'MANDO_KEYSTORE_PASSWORD') {

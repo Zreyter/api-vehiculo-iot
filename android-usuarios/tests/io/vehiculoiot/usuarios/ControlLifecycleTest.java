@@ -84,4 +84,56 @@ public class ControlLifecycleTest {
             assertFalse(socket.open);assertEquals(false,get(a,"armed"));assertNull(get(a,"socket"));
         }
     }
+    private void position(MainActivity a,int id,float x,float y)throws Exception {
+        android.view.View stick=a.findViewById(id);
+        Field xf=stick.getClass().getDeclaredField("x"), yf=stick.getClass().getDeclaredField("y");
+        xf.setAccessible(true);yf.setAccessible(true);
+        assertEquals(x,xf.getFloat(stick),.001f);assertEquals(y,yf.getFloat(stick),.001f);
+    }
+    @Test public void cameraAndTiltReflectAllEightDirectionsInTheCorrectStick()throws Exception {
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity a=c.get();setup(a,"camera");
+            int[] codes={2,3,10,13,11,12,1,4};
+            float[][] xy={{0,-1},{0,1},{-1,0},{1,0},{0,-1},{0,1},{-1,0},{1,0}};
+            for(String mode:new String[]{"camera","tilt"}) {
+                set(a,"inputMode",mode);
+                for(int i=0;i<codes.length;i++) {
+                    call(a,"assistMovement",new Class[]{int.class},codes[i]);
+                    int active=i<4?R.id.vehicle_stick:R.id.bucket_stick, other=i<4?R.id.bucket_stick:R.id.vehicle_stick;
+                    position(a,active,xy[i][0],xy[i][1]);position(a,other,0,0);
+                    assertTrue(a.findViewById(active).getContentDescription().toString().contains("Orden:"));
+                }
+                call(a,"assistMovement",new Class[]{int.class},0);
+                position(a,R.id.vehicle_stick,0,0);position(a,R.id.bucket_stick,0,0);
+            }
+        }
+    }
+    @Test public void voiceStepsCenterOnDurationAndOldTimersCannotClearNewDirections()throws Exception {
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity a=c.get();setup(a,"voice");set(a,"voiceRun",7);
+            JSONArray plan=new JSONArray("[{\"codigo\":1,\"duracion_ms\":1000,\"pausa_ms\":100}]");
+            call(a,"voiceStep",new Class[]{JSONArray.class,int.class,int.class},plan,0,7);
+            position(a,R.id.bucket_stick,-1,0);position(a,R.id.vehicle_stick,0,0);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1001));
+            position(a,R.id.bucket_stick,0,0);
+            call(a,"voiceStep",new Class[]{JSONArray.class,int.class,int.class},plan,0,7);
+            call(a,"command",new Class[]{int.class,int.class,boolean.class},13,0,true);
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1100));
+            position(a,R.id.vehicle_stick,1,0);position(a,R.id.bucket_stick,0,0);
+            call(a,"disconnect",new Class[]{});
+            position(a,R.id.vehicle_stick,0,0);position(a,R.id.bucket_stick,0,0);
+        }
+    }
+    @Test public void manualStickKeepsFingerTravelAndCentersOnRelease()throws Exception {
+        try(ActivityController<MainActivity> c=Robolectric.buildActivity(MainActivity.class).setup()) {
+            MainActivity a=c.get();setup(a,"manual");android.view.View stick=a.findViewById(R.id.vehicle_stick);
+            stick.layout(0,0,200,200);
+            android.view.MotionEvent down=android.view.MotionEvent.obtain(0,0,android.view.MotionEvent.ACTION_DOWN,140,100,0);
+            assertTrue(stick.onTouchEvent(down));down.recycle();
+            position(a,R.id.vehicle_stick,.5f,0);position(a,R.id.bucket_stick,0,0);
+            android.view.MotionEvent up=android.view.MotionEvent.obtain(0,20,android.view.MotionEvent.ACTION_UP,140,100,0);
+            assertTrue(stick.onTouchEvent(up));up.recycle();
+            position(a,R.id.vehicle_stick,0,0);
+        }
+    }
 }

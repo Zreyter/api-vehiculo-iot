@@ -77,6 +77,8 @@ public final class MainActivity extends ComponentActivity {
     private final java.util.ArrayList<Button> quickButtons = new java.util.ArrayList<>();
     private final HashMap<Integer, Runnable> accepted = new HashMap<>();
     private final java.util.ArrayList<Runnable> stickResets = new java.util.ArrayList<>();
+    private final java.util.ArrayList<java.util.function.IntConsumer> stickDisplays = new java.util.ArrayList<>();
+    private Runnable stickExpiry;
     private String inputMode = "manual", pendingMode;
     private int pendingScreen, assistCode, voiceRun;
     private boolean voiceBusy, resumed, permissionReady;
@@ -116,7 +118,9 @@ public final class MainActivity extends ComponentActivity {
         screenVersion++;
         arm = null;
         modeButtons.clear(); quickButtons.clear();
+        showRequestedMovement(0,0);
         stickResets.clear();
+        stickDisplays.clear();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(243,241,233));
@@ -398,6 +402,7 @@ public final class MainActivity extends ComponentActivity {
         button(tiltTools,"Pala",() -> { if (tilt != null) { assistMovement(0); tilt.target(true); } });
         tiltTools.setVisibility(View.GONE);
         status.setText("Mando desarmado.");
+        text("Palancas · orden solicitada",12);
         LinearLayout sticks=row();
         joystick(sticks,"Vehículo",2,3,10,13);
         joystick(sticks,"Pala",11,12,1,4);
@@ -437,19 +442,39 @@ public final class MainActivity extends ComponentActivity {
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setGravity(17);
         group.addView(title, -1, dp(36));
+        TextView indication=label("Sin orden de movimiento",11,Color.rgb(88,103,91));
+        indication.setGravity(17);
+        indication.setId(up==2 ? R.id.vehicle_stick_order : R.id.bucket_stick_order);
         group.addView(new View(this) {
             final Paint paint = new Paint(3);
             float x, y;
             int code;
+            int visualCode;
             boolean touching;
             {
                 setContentDescription("Palanca de " + label + ". Mantén y arrastra para mover; suelta para detener.");
+                setId(up==2 ? R.id.vehicle_stick : R.id.bucket_stick);
                 stickResets.add(() -> { touching=false; x=y=0; code=0; invalidate(); });
+                stickDisplays.add(requested -> {
+                    visualCode=requested==up || requested==down || requested==left || requested==right ? requested : 0;
+                    // El dedo conserva su recorrido continuo; los otros modos muestran el eje solicitado.
+                    if (!touching || !inputMode.equals("manual") || visualCode==0) {
+                        x=visualCode==left ? -1 : visualCode==right ? 1 : 0;
+                        y=visualCode==up ? -1 : visualCode==down ? 1 : 0;
+                    }
+                    String movement=visualCode==0 ? "Sin orden de movimiento"
+                            : visualCode==up ? (up==2 ? "Orden: avanza" : "Orden: agarra")
+                            : visualCode==down ? (up==2 ? "Orden: retrocede" : "Orden: suelta")
+                            : visualCode==left ? "Orden: giro izquierdo" : "Orden: giro derecho";
+                    indication.setText(movement);
+                    setContentDescription("Palanca de " + label + ". " + movement + ".");
+                    invalidate();
+                });
             }
             @Override protected void onDraw(Canvas canvas) {
                 float cx = getWidth()/2f, cy = getHeight()/2f;
                 float radius = Math.min(cx,cy)-dp(12);
-                paint.setColor(Color.rgb(180,192,173));
+                paint.setColor(visualCode==0 ? Color.rgb(180,192,173) : Color.rgb(242,180,65));
                 canvas.drawCircle(cx,cy,radius,paint);
                 paint.setColor(Color.rgb(232,237,226));
                 canvas.drawCircle(cx,cy,radius-dp(2),paint);
@@ -459,17 +484,20 @@ public final class MainActivity extends ComponentActivity {
                 canvas.drawCircle(cx,cy,radius*.49f,paint);
                 paint.setColor(Color.rgb(241,244,237));
                 canvas.drawCircle(cx,cy,radius*.24f,paint);
-                paint.setColor(Color.rgb(88,103,91));
                 paint.setTextSize(dp(18)); paint.setTextAlign(Paint.Align.CENTER);
+                paint.setColor(visualCode==up ? Color.rgb(139,91,11) : Color.rgb(88,103,91));
                 canvas.drawText("↑",cx,cy-radius+dp(24),paint);
+                paint.setColor(visualCode==down ? Color.rgb(139,91,11) : Color.rgb(88,103,91));
                 canvas.drawText("↓",cx,cy+radius-dp(12),paint);
+                paint.setColor(visualCode==left ? Color.rgb(139,91,11) : Color.rgb(88,103,91));
                 canvas.drawText("←",cx-radius+dp(20),cy+dp(5),paint);
+                paint.setColor(visualCode==right ? Color.rgb(139,91,11) : Color.rgb(88,103,91));
                 canvas.drawText("→",cx+radius-dp(20),cy+dp(5),paint);
                 paint.setColor(Color.rgb(22,44,37));
                 canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,radius*.28f,paint);
                 paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(dp(3));
-                paint.setColor(Color.rgb(109,138,107));
+                paint.setColor(visualCode==0 ? Color.rgb(109,138,107) : Color.rgb(242,180,65));
                 canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,radius*.28f,paint);
                 paint.setStyle(Paint.Style.FILL);
             }
@@ -496,6 +524,7 @@ public final class MainActivity extends ComponentActivity {
                 invalidate();return true;
             }
         }, new LinearLayout.LayoutParams(-1,dp(176)));
+        group.addView(indication,-1,-2);
         TextView legend=label(up==2?"↑ Avanza   ↓ Retrocede\n← → Gira":"↑ Agarra   ↓ Suelta\n← → Gira",11,Color.rgb(88,103,91));
         legend.setGravity(17);legend.setPadding(0,0,0,dp(8));
         group.addView(legend,-1,-2);
@@ -589,6 +618,7 @@ public final class MainActivity extends ComponentActivity {
             }
             JSONObject result = reply.optJSONObject("datos");
             if (result == null || result.optBoolean("cancelado")) {
+                showRequestedMovement(0,0);
                 if (continuation != null) fail("La API canceló la secuencia. Mando desarmado.");
                 return;
             }
@@ -628,7 +658,20 @@ public final class MainActivity extends ComponentActivity {
         }
         try { socket.send(data("id", id, "accion", action, "datos", args).toString()); }
         catch (RuntimeException error) { fail("Se perdió el canal de control."); return 0; }
+        if (action.equals("entrada")) showRequestedMovement(args.optInt("codigo"),args.optInt("duracion_ms"));
         return id;
+    }
+
+    private void showRequestedMovement(int code,int duration) {
+        if (stickExpiry != null) { main.removeCallbacks(stickExpiry); stickExpiry=null; }
+        for (java.util.function.IntConsumer display : stickDisplays) display.accept(code);
+        if (duration > 0 && ControlRules.movement(code)) {
+            stickExpiry=() -> {
+                stickExpiry=null;
+                for (java.util.function.IntConsumer display : stickDisplays) display.accept(0);
+            };
+            main.postDelayed(stickExpiry,duration);
+        }
     }
 
     private void fail(String reason) {
@@ -642,6 +685,7 @@ public final class MainActivity extends ComponentActivity {
         stopInputs();
         pendingMode = null;
         permissionReady = false;
+        showRequestedMovement(0,0);
         for (Runnable reset : stickResets) reset.run();
         if (activeButton != null) activeButton.setPressed(false);
         activeButton = null;

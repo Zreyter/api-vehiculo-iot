@@ -1,6 +1,6 @@
-# Mando IoT Usuarios 1.4
+# Mando IoT Usuarios 1.5
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.4, código 5).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.5, código 6).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
@@ -11,6 +11,12 @@ claro, tarjetas, botones, tipografía sans-serif y palancas toman como referenci
 nativo de 52 dp en la cabecera fija. Solicita el código 0 y cierra el canal.
 Los mensajes distinguen el envío de una orden de la confirmación física.
 La descarga de APK aparece solo en el sitio web.
+
+Las palancas reflejan las órdenes de los cuatro modos: desplazamiento del mando,
+resalte ámbar e indicación de dirección en la tarjeta correspondiente. La otra
+palanca queda centrada. Se centran al detener, cancelar, desconectar o terminar
+la duración solicitada de un paso de voz. El recorrido manual sigue al dedo.
+Estos indicadores representan órdenes solicitadas, no confirmaciones físicas.
 
 ## Acceso y modos de movimiento
 

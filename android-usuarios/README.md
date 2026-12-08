@@ -1,6 +1,6 @@
-# Mando IoT Usuarios 1.5
+# Mando IoT Usuarios 1.6
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.5, código 6).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.6, código 7).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
@@ -44,6 +44,9 @@ con esta app. El proveedor de autollenado sigue siendo el elegido por el usuario
   a 12° y detención al superar 65° o interrumpirse el sensor. La orientación se
   adapta a la pantalla. Este modo se incorpora en Android; no se encontró una
   implementación previa de giroscopio en el historial web revisado.
+  Desde 1.6, con pantalla hacia arriba y borde inferior hacia el usuario,
+  bajar el borde superior solicita avanzar; subirlo solicita retroceder.
+  La inversión se aplica únicamente al avance/retroceso del giroscopio.
 
 Los modos son excluyentes. DETENER, salir, perder el foco o cambiar de orientación
 cancelan la entrada y las secuencias pendientes. Cámara y micrófono solo se piden

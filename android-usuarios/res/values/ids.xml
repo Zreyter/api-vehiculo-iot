@@ -1,0 +1,5 @@
+<resources>
+    <item name="login_email" type="id" />
+    <item name="login_password" type="id" />
+    <item name="login_form" type="id" />
+</resources>

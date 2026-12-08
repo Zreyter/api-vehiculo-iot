@@ -1,6 +1,12 @@
 package io.vehiculoiot.usuarios;
 
-import android.app.Activity;
+import androidx.activity.ComponentActivity;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.os.Build;
+import android.os.SystemClock;
+import android.view.autofill.AutofillManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.widget.ImageView;
@@ -20,6 +26,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.FrameLayout;
 import org.java_websocket.client.WebSocketClient;
 import org.java_websocket.handshake.ServerHandshake;
 import org.java_websocket.drafts.Draft_6455;
@@ -38,7 +45,7 @@ import java.util.HashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
-public final class MainActivity extends Activity {
+public final class MainActivity extends ComponentActivity {
     private static final String API = "https://cape-landside-tidy.ngrok-free.dev";
     private static final String ORIGIN = "https://vehiculo-iot.vercel.app";
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -46,7 +53,7 @@ public final class MainActivity extends Activity {
     private final HashMap<Integer, Runnable> deadlines = new HashMap<>();
     private final Runnable heartbeat = new Runnable() {
         @Override public void run() {
-            if (!armed || !connected || (activePointer == -1
+            if (!armed || !connected || (activePointer == -1 && assistCode == 0
                     && android.os.SystemClock.uptimeMillis() >= pulseUntil)) return;
             send("latido", new JSONObject(), false);
             main.postDelayed(this, 300);
@@ -66,6 +73,22 @@ public final class MainActivity extends Activity {
     private LinearLayout content;
     private TextView status;
     private Button arm;
+    private final HashMap<String, Button> modeButtons = new HashMap<>();
+    private final java.util.ArrayList<Button> quickButtons = new java.util.ArrayList<>();
+    private final HashMap<Integer, Runnable> accepted = new HashMap<>();
+    private final java.util.ArrayList<Runnable> stickResets = new java.util.ArrayList<>();
+    private String inputMode = "manual", pendingMode;
+    private int pendingScreen, assistCode, voiceRun;
+    private boolean voiceBusy, resumed, permissionReady;
+    private GestureCamera camera;
+    private TiltInput tilt;
+    private NativeVoice voice;
+    private FrameLayout cameraView;
+    private LinearLayout cameraCard;
+    private LinearLayout tiltTools;
+    private TextView inputHint;
+    private JSONArray lastVoiceCodes = new JSONArray();
+    private final java.util.ArrayList<Runnable> voiceTimers = new java.util.ArrayList<>();
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -92,6 +115,8 @@ public final class MainActivity extends Activity {
     private void page(String title) {
         screenVersion++;
         arm = null;
+        modeButtons.clear(); quickButtons.clear();
+        stickResets.clear();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(243,241,233));
@@ -107,7 +132,7 @@ public final class MainActivity extends Activity {
         header.setPadding(dp(12), dp(8), dp(12), dp(8));
         header.setBackgroundColor(Color.rgb(22,44,37));
         ImageView icon = new ImageView(this);
-        icon.setImageResource(getResources().getIdentifier("mando", "drawable", getPackageName()));
+        icon.setImageResource(R.drawable.mando);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         header.addView(icon, new LinearLayout.LayoutParams(dp(32),dp(32)));
         TextView brand = label("  Excavadora IoT",17,Color.WHITE);
@@ -248,7 +273,7 @@ public final class MainActivity extends Activity {
     private String http(String method, String path, JSONObject body, String credential) throws Exception {
         HttpsURLConnection connection = (HttpsURLConnection) new URL(API + path).openConnection();
         connection.setConnectTimeout(6000);
-        connection.setReadTimeout(6000);
+        connection.setReadTimeout(path.equals("/ia/plan") ? 20000 : 6000);
         connection.setInstanceFollowRedirects(false);
         connection.setRequestMethod(method);
         connection.setRequestProperty("ngrok-skip-browser-warning", "1");
@@ -287,8 +312,19 @@ public final class MainActivity extends Activity {
         token = "";
         vehicle = 0;
         page("Mando IoT");
+        content.setId(R.id.login_form);
         EditText mail = field("Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
         EditText password = field("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        mail.setId(R.id.login_email);
+        password.setId(R.id.login_password);
+        mail.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
+        password.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            mail.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+            password.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_YES);
+            mail.setAutofillHints(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_EMAIL_ADDRESS);
+            password.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
+        }
         Button enter = button("Iniciar sesión", null);
         enter.setOnClickListener(view -> {
             String email = mail.getText().toString().trim();
@@ -301,11 +337,14 @@ public final class MainActivity extends Activity {
             status.setText("Iniciando sesión…");
             request("POST", "/comercial/acceso", data("correo", email, "clave", secret), body -> {
                 JSONObject session = new JSONObject(body);
-                password.setText("");
                 if (!"usuario".equals(session.optString("rol"))) {
                     throw new IllegalStateException("Usa una cuenta de usuario con vehículos asignados.");
                 }
                 token = session.getString("token");
+                if (Build.VERSION.SDK_INT >= 26) {
+                    AutofillManager autofill = getSystemService(AutofillManager.class);
+                    if (autofill != null) autofill.commit();
+                }
                 vehicles();
             }, () -> enter.setEnabled(true));
         });
@@ -340,15 +379,35 @@ public final class MainActivity extends Activity {
         LinearLayout tools=new LinearLayout(this);
         toolbar.addView(tools,-1,-2);
         button(tools,"Mis vehículos",() -> {disconnect();vehicles();});
-        arm=button(tools,"Manual · Joysticks",this::activate);
+        arm=button(tools,"Manual · Joysticks",() -> startMode("manual"));
+        modeButtons.put("manual",arm);
         arm.setBackground(surface(Color.rgb(238,242,232),Color.rgb(203,214,198),8));
         TextView hint=label("Mantén el joystick para mover. Suelta para solicitar la detención.",12,Color.rgb(88,103,91));
         toolbar.addView(hint,-1,-2);
+        LinearLayout assist = new LinearLayout(this);
+        toolbar.addView(assist,-1,-2);
+        modeButtons.put("camera",button(assist,"Cámara",() -> startMode("camera")));
+        modeButtons.put("voice",button(assist,"Kiwi · Voz",() -> startMode("voice")));
+        modeButtons.put("tilt",button(assist,"Giroscopio",() -> startMode("tilt")));
+        inputHint=label("Elige un modo para activar el mando.",13,Color.rgb(88,103,91));
+        toolbar.addView(inputHint,-1,-2);
+        tiltTools = new LinearLayout(this);
+        toolbar.addView(tiltTools,-1,-2);
+        button(tiltTools,"Calibrar",() -> { if (tilt != null) { assistMovement(0); tilt.calibrate(); } });
+        button(tiltTools,"Vehículo",() -> { if (tilt != null) { assistMovement(0); tilt.target(false); } });
+        button(tiltTools,"Pala",() -> { if (tilt != null) { assistMovement(0); tilt.target(true); } });
+        tiltTools.setVisibility(View.GONE);
         status.setText("Mando desarmado.");
         LinearLayout sticks=row();
         joystick(sticks,"Vehículo",2,3,10,13);
         joystick(sticks,"Pala",11,12,1,4);
-        LinearLayout functions=card("Funciones");
+        cameraCard=card("Gestos · cámara");
+        cameraView=new FrameLayout(this);
+        cameraCard.addView(cameraView,new LinearLayout.LayoutParams(-1,dp(260)));
+        TextView help=label("Palma abierta: vehículo. Índice levantado: pala. Centra la mano antes de moverla. Sin mano o con dos manos: detención.",13,Color.rgb(88,103,91));
+        cameraCard.addView(help,-1,-2);
+        cameraCard.setVisibility(View.GONE);
+        LinearLayout functions=card("Funciones · modo Manual");
         LinearLayout row=new LinearLayout(this);functions.addView(row,-1,-2);
         quick(row,"Silencio",5,0);
         quick(row,"Velocidad",6,0);
@@ -383,7 +442,10 @@ public final class MainActivity extends Activity {
             float x, y;
             int code;
             boolean touching;
-            { setContentDescription("Palanca de " + label + ". Mantén y arrastra para mover; suelta para detener."); }
+            {
+                setContentDescription("Palanca de " + label + ". Mantén y arrastra para mover; suelta para detener.");
+                stickResets.add(() -> { touching=false; x=y=0; code=0; invalidate(); });
+            }
             @Override protected void onDraw(Canvas canvas) {
                 float cx = getWidth()/2f, cy = getHeight()/2f;
                 float radius = Math.min(cx,cy)-dp(12);
@@ -414,7 +476,8 @@ public final class MainActivity extends Activity {
             @Override public boolean onTouchEvent(MotionEvent event) {
                 int action=event.getActionMasked();
                 if (action==MotionEvent.ACTION_DOWN) {
-                    if(!armed || activePointer!=-1) return false;
+                    if(!armed || !inputMode.equals("manual") || activePointer!=-1) return false;
+                    code=0; x=y=0;
                     activePointer=event.getPointerId(0); touching=true;
                     getParent().requestDisallowInterceptTouchEvent(true);
                 }
@@ -463,7 +526,9 @@ public final class MainActivity extends Activity {
     }
 
     private void quick(LinearLayout row, String label, int code, int pulse) {
-        button(row, label, () -> { if (armed && activePointer == -1) command(code, pulse, false); });
+        Button action=button(row, label, () -> { if (armed && inputMode.equals("manual") && activePointer == -1) command(code, pulse, false); });
+        action.setEnabled(false);
+        quickButtons.add(action);
     }
 
     private void activate() {
@@ -480,8 +545,14 @@ public final class MainActivity extends Activity {
                     if (socket != this) return;
                     connected = true;
                     armed = true;
-                    arm.setBackground(surface(Color.rgb(242,180,65),Color.rgb(213,148,45),8));
+                    arm.setEnabled(true);
+                    tiltTools.setVisibility(inputMode.equals("tilt") ? View.VISIBLE : View.GONE);
+                    for (java.util.Map.Entry<String,Button> mode : modeButtons.entrySet()) {
+                        mode.getValue().setBackground(surface(mode.getKey().equals(inputMode) ? Color.rgb(242,180,65) : Color.WHITE,Color.rgb(203,214,198),8));
+                    }
+                    for (Button action : quickButtons) action.setEnabled(inputMode.equals("manual"));
                     status.setText("Mando activo.");
+                    startInput();
                 });
             }
             @Override public void onMessage(String message) {
@@ -508,6 +579,7 @@ public final class MainActivity extends Activity {
             JSONObject reply = new JSONObject(raw);
             if (!"respuesta".equals(reply.optString("tipo"))) return;
             int id = reply.optInt("id");
+            Runnable continuation = accepted.remove(id);
             Runnable deadline = deadlines.remove(id);
             if (deadline != null) main.removeCallbacks(deadline);
             if (id != lastCommandId) return;
@@ -516,10 +588,17 @@ public final class MainActivity extends Activity {
                 return;
             }
             JSONObject result = reply.optJSONObject("datos");
-            if (result == null || result.optBoolean("cancelado")) return;
+            if (result == null || result.optBoolean("cancelado")) {
+                if (continuation != null) fail("La API canceló la secuencia. Mando desarmado.");
+                return;
+            }
             status.setText(result.optBoolean("orden_enviada")
                     ? "Orden enviada. Sin confirmación física del dispositivo."
                     : "Orden recibida sin confirmación del dispositivo.");
+            if (continuation != null) {
+                if (result.optBoolean("recibida") || result.optBoolean("orden_enviada") || result.optBoolean("salidas_confirmadas")) continuation.run();
+                else fail("La API no procesó el movimiento. Mando desarmado.");
+            }
         } catch (org.json.JSONException error) { fail("Respuesta del mando inválida."); }
     }
 
@@ -535,8 +614,8 @@ public final class MainActivity extends Activity {
         if ((code != 0 && hold) || pulse > 300) main.postDelayed(heartbeat, 300);
     }
 
-    private void send(String action, JSONObject args, boolean track) {
-        if (socket == null || !socket.isOpen()) return;
+    private int send(String action, JSONObject args, boolean track) {
+        if (socket == null || !socket.isOpen()) return 0;
         int id = ++nextId;
         if (track) {
             lastCommandId = id;
@@ -548,7 +627,8 @@ public final class MainActivity extends Activity {
             main.postDelayed(deadline, 4000);
         }
         try { socket.send(data("id", id, "accion", action, "datos", args).toString()); }
-        catch (RuntimeException error) { fail("Se perdió el canal de control."); }
+        catch (RuntimeException error) { fail("Se perdió el canal de control."); return 0; }
+        return id;
     }
 
     private void fail(String reason) {
@@ -559,6 +639,10 @@ public final class MainActivity extends Activity {
     private void disconnect() {
         armed = false;
         connected = false;
+        stopInputs();
+        pendingMode = null;
+        permissionReady = false;
+        for (Runnable reset : stickResets) reset.run();
         if (activeButton != null) activeButton.setPressed(false);
         activeButton = null;
         pulseUntil = 0;
@@ -566,6 +650,7 @@ public final class MainActivity extends Activity {
         main.removeCallbacks(heartbeat);
         for (Runnable deadline : deadlines.values()) main.removeCallbacks(deadline);
         deadlines.clear();
+        accepted.clear();
         WebSocketClient previous = socket;
         socket = null;
         if (previous != null) previous.close();
@@ -573,14 +658,168 @@ public final class MainActivity extends Activity {
             arm.setEnabled(true);
             arm.setBackground(surface(Color.rgb(238,242,232),Color.rgb(203,214,198),8));
         }
+        for (Button action : quickButtons) action.setEnabled(false);
+        for (Button mode : modeButtons.values()) mode.setBackground(surface(Color.WHITE,Color.rgb(203,214,198),8));
     }
 
+    private void startMode(String mode) {
+        if (!resumed || vehicle <= 0) return;
+        if (armed) command(0,0,false);
+        disconnect();
+        String permission = mode.equals("camera") ? Manifest.permission.CAMERA : mode.equals("voice") ? Manifest.permission.RECORD_AUDIO : null;
+        if (permission != null && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            pendingMode=mode; pendingScreen=screenVersion;
+            requestPermissions(new String[] {permission},41); return;
+        }
+        inputMode=mode;
+        activate();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode,permissions,results);
+        if (requestCode != 41 || pendingMode == null) return;
+        if (screenVersion != pendingScreen || vehicle <= 0) return;
+        if (results.length == 0 || results[0] != PackageManager.PERMISSION_GRANTED) {
+            pendingMode=null;
+            status.setText("Permiso rechazado. Puedes usar el modo manual."); return;
+        }
+        permissionReady=true;
+        main.post(this::resumePermission);
+    }
+
+    private void resumePermission() {
+        if (!permissionReady || !resumed || !hasWindowFocus() || pendingScreen != screenVersion) return;
+        String mode=pendingMode; pendingMode=null; permissionReady=false;
+        if (mode != null) startMode(mode);
+    }
+
+    private void startInput() {
+        if (!armed || !resumed) return;
+        inputHint.setText("Manual · mantén las palancas para mover.");
+        if (inputMode.equals("camera")) {
+            cameraCard.setVisibility(View.VISIBLE);
+            inputHint.setText("Iniciando cámara…");
+            camera = new GestureCamera(this,cameraView,new GestureCamera.Listener() {
+                @Override public void movement(int code,String hint) { if (armed && inputMode.equals("camera")) { inputHint.setText(hint); assistMovement(code); } }
+                @Override public void error(String message) { fail(message); }
+            });
+            camera.start();
+        } else if (inputMode.equals("tilt")) {
+            tilt = new TiltInput(this,main,new TiltInput.Listener() {
+                @Override public void movement(int code,String hint) { if (armed && inputMode.equals("tilt")) { inputHint.setText(hint); assistMovement(code); } }
+                @Override public void error(String message) { fail(message); }
+            });
+            tilt.start();
+        } else if (inputMode.equals("voice")) {
+            voice = new NativeVoice(this,main,new NativeVoice.Listener() {
+                @Override public void command(String phrase) { voiceCommand(phrase); }
+                @Override public void hint(String message) { if (!voiceBusy) inputHint.setText(message); }
+                @Override public void error(String message) { fail(message); }
+            });
+            voice.start();
+        }
+    }
+
+    private void assistMovement(int code) {
+        if (!armed || code == assistCode) return;
+        assistCode=code;
+        command(code,0,code != 0);
+    }
+
+    private void stopInputs() {
+        assistCode=0; voiceRun++; voiceBusy=false;
+        for (Runnable timer : voiceTimers) main.removeCallbacks(timer);
+        voiceTimers.clear();
+        if (camera != null) { camera.close(); camera=null; }
+        if (tilt != null) { tilt.close(); tilt=null; }
+        if (voice != null) { voice.close(); voice=null; }
+        if (cameraCard != null) cameraCard.setVisibility(View.GONE);
+        if (tiltTools != null) tiltTools.setVisibility(View.GONE);
+        if (inputHint != null) inputHint.setText("Mando desarmado.");
+    }
+
+    private void voiceCommand(String phrase) {
+        if (!armed || !inputMode.equals("voice")) return;
+        if (ControlRules.Wake.isStop(phrase)) {
+            command(0,0,false); disconnect(); status.setText("Kiwi detenido. Sin confirmación física de detención."); return;
+        }
+        if (voiceBusy) return;
+        if (phrase.length() > 240) { inputHint.setText("La orden es demasiado larga."); return; }
+        voiceBusy=true;
+        int run=++voiceRun;
+        inputHint.setText("Kiwi · interpretando la orden…");
+        request("POST","/ia/plan",data("frase",phrase,"codigos_anteriores",lastVoiceCodes),body -> {
+            if (!armed || !inputMode.equals("voice") || run != voiceRun) return;
+            JSONArray steps=new JSONObject(body).getJSONArray("pasos");
+            if (steps.length() < 1 || steps.length() > 8) throw new IllegalArgumentException("La secuencia debe contener entre uno y ocho pasos.");
+            int total=0;
+            JSONArray codes=new JSONArray();
+            for (int i=0;i<steps.length();i++) {
+                JSONObject step=steps.getJSONObject(i);
+                int code=integer(step,"codigo"), duration=integer(step,"duracion_ms"), pause=integer(step,"pausa_ms");
+                ControlRules.validateStep(code,duration,pause); total+=duration+pause; codes.put(code);
+            }
+            if (total > 30000) throw new IllegalArgumentException("La secuencia supera 30 segundos.");
+            lastVoiceCodes=codes;
+            voiceStep(steps,0,run);
+        },() -> { if (run == voiceRun) voiceBusy=false; });
+    }
+
+    private int integer(JSONObject object,String key) throws org.json.JSONException {
+        Object value=object.get(key);
+        if (!(value instanceof Integer)) throw new IllegalArgumentException("El plan contiene un valor no entero.");
+        return (Integer)value;
+    }
+
+    private boolean voiceCurrent(int run) { return armed && inputMode.equals("voice") && run == voiceRun; }
+    private void voiceLater(Runnable action,int delay,int run) {
+        Runnable timer=new Runnable() { @Override public void run() { voiceTimers.remove(this); if (voiceCurrent(run)) action.run(); } };
+        voiceTimers.add(timer); main.postDelayed(timer,delay);
+    }
+
+    private void voiceStep(JSONArray steps,int index,int run) {
+        if (!voiceCurrent(run)) return;
+        if (index == steps.length()) { voiceBusy=false; inputHint.setText("Secuencia enviada. Sin confirmación física. Di «Kiwi» y otra orden."); return; }
+        try {
+            JSONObject step=steps.getJSONObject(index);
+            int code=step.getInt("codigo"), duration=step.getInt("duracion_ms"), pause=step.getInt("pausa_ms");
+            inputHint.setText("Kiwi · paso " + (index+1) + " de " + steps.length());
+            JSONObject order=data("codigo",code,"intencion",++intention,"duracion_ms",duration);
+            pulseUntil=SystemClock.uptimeMillis()+duration;
+            main.removeCallbacks(heartbeat); main.postDelayed(heartbeat,300);
+            int id=send("entrada",order,true);
+            if (id != 0) accepted.put(id,() -> {
+                if (!voiceCurrent(run)) return;
+                pulseUntil=SystemClock.uptimeMillis()+duration;
+                voiceLater(() -> {
+                    int stop=send("entrada",data("codigo",0,"intencion",++intention),true);
+                    main.removeCallbacks(heartbeat); pulseUntil=0;
+                    if (stop != 0) accepted.put(stop,() -> voiceLater(() -> voiceStep(steps,index+1,run),pause,run));
+                },duration,run);
+            });
+        } catch (org.json.JSONException error) { fail("El plan de voz es inválido. Mando desarmado."); }
+    }
+
+    @Override protected void onResume() { super.onResume(); resumed=true; resumePermission(); }
+
     @Override protected void onPause() {
+        resumed=false;
         if (socket != null) {
             disconnect();
             status.setText("Mando desarmado al salir de pantalla.");
         }
         super.onPause();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus) resumePermission();
+        if (!focus && armed) fail("Mando desarmado al perder el foco de la pantalla.");
+    }
+
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        if (socket != null) fail("Cambió la orientación. Reactiva el modo de control.");
     }
 
     @Override public void onBackPressed() {

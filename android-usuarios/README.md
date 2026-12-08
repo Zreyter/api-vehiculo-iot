@@ -1,20 +1,53 @@
-# Mando IoT Usuarios 1.3
+# Mando IoT Usuarios 1.4
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.3, código 4).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.4, código 5).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
 
-La versión integra las fuentes recuperadas de 1.3. La cabecera verde, fondo
+La versión conserva el diseño recuperado de 1.3. La cabecera verde, fondo
 claro, tarjetas, botones, tipografía sans-serif y palancas toman como referencia
 `control-iot/index.html` y `control-iot/css/styles.css`. DETENER es un botón
 nativo de 52 dp en la cabecera fija. Solicita el código 0 y cierra el canal.
 Los mensajes distinguen el envío de una orden de la confirmación física.
 La descarga de APK aparece solo en el sitio web.
 
+## Acceso y modos de movimiento
+
+Los campos de acceso tienen IDs de recurso estables, indicaciones de usuario y
+contraseña para Autofill y cierre explícito del contexto tras un acceso válido.
+No se guarda la contraseña en preferencias ni en archivos. El sitio publica
+`/.well-known/assetlinks.json` con la firma original para asociar sus credenciales
+con esta app. El proveedor de autollenado sigue siendo el elegido por el usuario.
+
+- **Manual:** las dos palancas y las funciones Silencio, Velocidad, Luces,
+  Encender y Apagar. Los códigos y pulsos existentes se conservan.
+- **Cámara:** reconocimiento de manos local con MediaPipe, sin subir imágenes.
+  Palma abierta controla el vehículo; índice levantado controla la pala. Cada
+  gesto requiere centrar la mano primero. Se conservan los umbrales y la
+  histéresis de `control-iot/js/assist.js`. Sin mano, con varias manos o con
+  seguimiento atrasado se solicita la detención y se vuelve a exigir centrado.
+- **Kiwi · Voz:** reconocimiento nativo de Android en español. Di «Kiwi» y una
+  orden, junta o dentro de siete segundos. «Kiwi, para» y «alto» desarman el mando.
+  Los planes proceden del contrato existente `POST /ia/plan`; se validan de
+  nuevo antes de enviar cada paso por WSS. El servicio de voz instalado puede
+  necesitar conexión, y el planificador requiere la configuración existente de
+  la API. La app no contiene claves del proveedor de IA.
+- **Giroscopio:** calibración de la posición neutra, selección de Vehículo/Pala
+  y movimientos por inclinación en los cuatro sentidos. Zona neutra de 7°, inicio
+  a 12° y detención al superar 65° o interrumpirse el sensor. La orientación se
+  adapta a la pantalla. Este modo se incorpora en Android; no se encontró una
+  implementación previa de giroscopio en el historial web revisado.
+
+Los modos son excluyentes. DETENER, salir, perder el foco o cambiar de orientación
+cancelan la entrada y las secuencias pendientes. Cámara y micrófono solo se piden
+al activar sus modos. Los controles físicos de una unidad siguen sujetos a la
+autorización del servidor; no se modifica el backend.
+
 ## Compilar en Windows
 
-Requiere JDK 21, Android SDK Platform 35 y Build Tools 35.0.0. Configura
+Requiere JDK 21, Android SDK Platform 35 y Build Tools 35.0.0. El wrapper descarga
+Gradle 8.11.1 y comprueba su SHA-256. Configura
 `JAVA_HOME`, `ANDROID_SDK_ROOT` y estas variables privadas en el entorno:
 
 - `MANDO_KEYSTORE`: ruta a un almacén privado fuera del repositorio.
@@ -39,11 +72,18 @@ Certificado original, SHA-256:
 
 ## Verificación de esta entrega
 
-La APK publicada se recompiló a partir de las fuentes finales de este directorio
-en Windows. Se verificaron el manifiesto, la firma con `apksigner`, la alineación,
-los contratos conservados en el código y la compilación del sitio estático.
-La APK 1.2 de producción coincidía con la conservada en Git y usa el mismo
-certificado. El SHA-256 de la APK 1.3 está en el archivo `.apk.sha256` contiguo.
+El proceso de entrega ejecuta `testDebugUnitTest`, `lintRelease` y
+`assembleRelease`. Las pruebas Android con Robolectric comprueban la escritura
+de valores Autofill en los campos reales. Las pruebas de movimiento comprueban
+los ocho códigos, pérdida y cambio de gesto, zona neutra, límites y palabra Kiwi.
+El script verifica firma y alineación antes de generar la descarga y su
+archivo `.apk.sha256`. La descarga pública se compara con el archivo compilado.
 
-No se ejecutó la app en un teléfono ni se verificaron movimientos físicos del
-vehículo. La compilación y la revisión del código no sustituyen esas pruebas.
+El modelo incluido procede de
+`https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task`.
+Su SHA-256 es `97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482`.
+Las versiones de las bibliotecas están fijadas en `build.gradle`.
+
+Las pruebas automáticas no verifican la selección en la interfaz de Google
+Password Manager, la cámara, el micrófono ni el sensor de un teléfono real.
+Tampoco prueban movimientos físicos del vehículo; estos requieren el dispositivo.

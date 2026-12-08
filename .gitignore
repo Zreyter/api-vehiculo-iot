@@ -22,3 +22,5 @@ desktop/assets/panel/
 *.keystore
 *.p12
 android-usuarios/build/
+android-usuarios/.gradle/
+android-usuarios/local.properties

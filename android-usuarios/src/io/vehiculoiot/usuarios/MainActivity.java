@@ -1,6 +1,9 @@
 package io.vehiculoiot.usuarios;
 
 import androidx.activity.ComponentActivity;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.animation.StateListAnimator;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
@@ -159,6 +162,7 @@ public final class MainActivity extends ComponentActivity {
             stop.setPadding(dp(14),dp(9),dp(14),dp(9));
             stop.setBackground(surface(Color.rgb(139,51,42),Color.rgb(170,87,72),8));
             stop.setBackgroundTintList(null);
+            animatePress(stop);
             stop.setContentDescription("DETENER y desarmar el mando");
             stop.setOnClickListener(v -> {
                 if (armed) command(0,0,false);
@@ -219,6 +223,21 @@ public final class MainActivity extends ComponentActivity {
         return button(content, label, action);
     }
 
+    private void animatePress(Button button) {
+        ObjectAnimator pressed=ObjectAnimator.ofPropertyValuesHolder(button,
+                PropertyValuesHolder.ofFloat(View.SCALE_X,0.97f),PropertyValuesHolder.ofFloat(View.SCALE_Y,0.97f));
+        pressed.setDuration(80);
+        ObjectAnimator released=ObjectAnimator.ofPropertyValuesHolder(button,
+                PropertyValuesHolder.ofFloat(View.SCALE_X,1f),PropertyValuesHolder.ofFloat(View.SCALE_Y,1f));
+        released.setDuration(140);
+        pressed.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        released.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        StateListAnimator states=new StateListAnimator();
+        states.addState(new int[]{android.R.attr.state_enabled,android.R.attr.state_pressed},pressed);
+        states.addState(new int[0],released);
+        button.setStateListAnimator(states);
+    }
+
     private Button button(LinearLayout parent, String label, Runnable action) {
         Button button = new Button(this);
         button.setText(label);
@@ -235,7 +254,7 @@ public final class MainActivity extends ComponentActivity {
         button.setAllCaps(false);
         button.setMinHeight(dp(44));
         button.setMinimumHeight(dp(44));
-        button.setStateListAnimator(null);
+        animatePress(button);
         LinearLayout.LayoutParams layout = parent == content
                 ? new LinearLayout.LayoutParams(-1, -2)
                 : new LinearLayout.LayoutParams(0, -2, 1);

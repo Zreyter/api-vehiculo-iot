@@ -1,58 +1,434 @@
 package io.vehiculoiot.usuarios;
 
 import android.app.Activity;
-import android.os.Bundle;
 import android.graphics.Color;
-import android.net.Uri;
-import android.webkit.WebResourceRequest;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.util.Base64;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import org.java_websocket.client.WebSocketClient;
+import org.java_websocket.handshake.ServerHandshake;
+import org.java_websocket.drafts.Draft_6455;
+import org.java_websocket.protocols.Protocol;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import javax.net.ssl.HttpsURLConnection;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 
 public final class MainActivity extends Activity {
-    private static final String HOST = "vehiculo-iot.vercel.app";
-    private static final String START = "https://" + HOST + "/mis-vehiculos.html";
-    private WebView panel;
+    private static final String API = "https://cape-landside-tidy.ngrok-free.dev";
+    private static final String ORIGIN = "https://vehiculo-iot.vercel.app";
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final HashMap<Integer, Runnable> deadlines = new HashMap<>();
+    private final Runnable heartbeat = new Runnable() {
+        @Override public void run() {
+            if (!armed || !connected || (activeButton == null
+                    && android.os.SystemClock.uptimeMillis() >= pulseUntil)) return;
+            send("latido", new JSONObject(), false);
+            main.postDelayed(this, 300);
+        }
+    };
+    private String token = "";
+    private int vehicle;
+    private int screenVersion;
+    private int nextId;
+    private int intention;
+    private int lastCommandId;
+    private int activePointer = -1;
+    private Button activeButton;
+    private long pulseUntil;
+    private boolean armed, connected;
+    private WebSocketClient socket;
+    private LinearLayout content;
+    private TextView status;
+    private Button arm;
 
-    @Override
-    public void onCreate(Bundle state) {
+    @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        panel = new WebView(this);
-        panel.setBackgroundColor(Color.rgb(16, 22, 26));
-        panel.getSettings().setJavaScriptEnabled(true);
-        panel.getSettings().setDomStorageEnabled(true);
-        panel.getSettings().setAllowFileAccess(false);
-        panel.getSettings().setAllowContentAccess(false);
-        panel.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame()) return false;
-                Uri url = request.getUrl();
-                return !"https".equals(url.getScheme()) || !HOST.equals(url.getHost());
-            }
-        });
-        setContentView(panel);
-        panel.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            @Override
-            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+        login();
+    }
+
+    private void page(String title) {
+        screenVersion++;
+        ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.rgb(17, 25, 31));
+        scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
                         insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
                 return insets;
             }
         });
-        if (state == null || panel.restoreState(state) == null) panel.loadUrl(START);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = dp(20);
+        content.setPadding(padding, padding, padding, padding);
+        scroll.addView(content);
+        setContentView(scroll);
+        text(title, 27);
+        status = text("", 16);
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle state) {
-        panel.saveState(state);
-        super.onSaveInstanceState(state);
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    @Override
-    public void onBackPressed() {
-        if (panel.canGoBack()) panel.goBack();
-        else super.onBackPressed();
+    private TextView text(String value, int size) {
+        TextView view = new TextView(this);
+        view.setTextColor(Color.WHITE);
+        view.setTextSize(size);
+        view.setText(value);
+        view.setPadding(0, dp(8), 0, dp(8));
+        content.addView(view);
+        return view;
+    }
+
+    private Button button(String label, Runnable action) {
+        return button(content, label, action);
+    }
+
+    private Button button(LinearLayout parent, String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setMinHeight(dp(54));
+        if (parent == content) parent.addView(button, -1, -2);
+        else parent.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+        if (action != null) button.setOnClickListener(view -> action.run());
+        return button;
+    }
+
+    private EditText field(String hint, int type) {
+        EditText field = new EditText(this);
+        field.setHint(hint);
+        field.setContentDescription(hint);
+        field.setTextColor(Color.WHITE);
+        field.setHintTextColor(Color.LTGRAY);
+        field.setInputType(type);
+        content.addView(field, -1, -2);
+        return field;
+    }
+
+    private interface Result { void accept(String body) throws Exception; }
+
+    private void request(String method, String path, JSONObject body, Result done, Runnable failed) {
+        final String credential = token;
+        final int version = screenVersion;
+        network.execute(() -> {
+            try {
+                String response = http(method, path, body, credential);
+                main.post(() -> {
+                    if (version != screenVersion) return;
+                    try { done.accept(response); }
+                    catch (Exception error) { showError(error, failed); }
+                });
+            } catch (Exception error) {
+                main.post(() -> { if (version == screenVersion) showError(error, failed); });
+            }
+        });
+    }
+
+    private void showError(Exception error, Runnable failed) {
+        if (failed != null) failed.run();
+        status.setText(error.getMessage());
+    }
+
+    private String http(String method, String path, JSONObject body, String credential) throws Exception {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(API + path).openConnection();
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(6000);
+        connection.setInstanceFollowRedirects(false);
+        connection.setRequestMethod(method);
+        connection.setRequestProperty("ngrok-skip-browser-warning", "1");
+        if (!credential.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + credential);
+        try {
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (java.io.OutputStream out = connection.getOutputStream()) {
+                    out.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int code = connection.getResponseCode();
+            if (code >= 200 && code < 300) {
+                try (InputStream input = connection.getInputStream()) {
+                    ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+                    byte[] bytes = new byte[4096];
+                    for (int count; (count = input.read(bytes)) != -1;) buffer.write(bytes, 0, count);
+                    return buffer.toString("UTF-8");
+                }
+            }
+            if (code == 401 || code == 403) throw new IllegalStateException("Acceso rechazado (" + code + ").");
+            throw new IllegalStateException("La API respondió con HTTP " + code + ".");
+        } finally { connection.disconnect(); }
+    }
+
+    private JSONObject data(Object... pairs) {
+        JSONObject result = new JSONObject();
+        try {
+            for (int i = 0; i < pairs.length; i += 2) result.put((String) pairs[i], pairs[i + 1]);
+        } catch (org.json.JSONException error) { throw new IllegalArgumentException(error); }
+        return result;
+    }
+
+    private void login() {
+        token = "";
+        vehicle = 0;
+        page("Mando IoT");
+        EditText mail = field("Correo", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText password = field("Contraseña", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        Button enter = button("Iniciar sesión", null);
+        enter.setOnClickListener(view -> {
+            String email = mail.getText().toString().trim();
+            String secret = password.getText().toString();
+            if (email.isEmpty() || secret.isEmpty()) {
+                status.setText("Escribe tu correo y contraseña.");
+                return;
+            }
+            enter.setEnabled(false);
+            status.setText("Iniciando sesión…");
+            request("POST", "/comercial/acceso", data("correo", email, "clave", secret), body -> {
+                JSONObject session = new JSONObject(body);
+                password.setText("");
+                if (!"usuario".equals(session.optString("rol"))) {
+                    throw new IllegalStateException("Usa una cuenta de usuario con vehículos asignados.");
+                }
+                token = session.getString("token");
+                vehicles();
+            }, () -> enter.setEnabled(true));
+        });
+    }
+
+    private void vehicles() {
+        vehicle = 0;
+        page("Mis vehículos");
+        button("Cerrar sesión", () -> {
+            request("DELETE", "/comercial/sesion", null, body -> {}, null);
+            login();
+        });
+        button("Actualizar", this::vehicles);
+        status.setText("Consultando unidades asignadas…");
+        request("GET", "/comercial/mis-vehiculos", null, body -> {
+            JSONArray units = new JSONArray(body);
+            status.setText(units.length() == 0 ? "No tienes vehículos asignados." : "Elige una unidad.");
+            for (int i = 0; i < units.length(); i++) {
+                JSONObject unit = units.getJSONObject(i);
+                int id = unit.getInt("id_vehiculo");
+                if (id <= 0) continue;
+                String name = unit.optString("nombre", "Vehículo " + id);
+                button(name + " · " + unit.optString("modelo"), () -> controls(id, name));
+            }
+        }, null);
+    }
+
+    private void controls(int id, String name) {
+        vehicle = id;
+        page(name);
+        button("Mis vehículos", () -> { disconnect(); vehicles(); });
+        arm = button("Activar mando", this::activate);
+        Button stop = button("DETENER", () -> { disconnect(); status.setText("Mando desarmado."); });
+        stop.setTextColor(Color.rgb(150, 15, 15));
+        status.setText("Mando desarmado.");
+        text("Desplazamiento", 19);
+        LinearLayout row = row();
+        held(row, "Avanzar", 2);
+        held(row, "Retroceder", 3);
+        row = row();
+        held(row, "Giro izquierda", 10);
+        held(row, "Giro derecha", 13);
+        text("Pala", 19);
+        row = row();
+        held(row, "Pala izquierda", 1);
+        held(row, "Pala derecha", 4);
+        row = row();
+        held(row, "Agarrar", 11);
+        held(row, "Soltar", 12);
+        text("Funciones", 19);
+        row = row();
+        quick(row, "Silencio", 5, 0);
+        quick(row, "Velocidad", 6, 0);
+        quick(row, "Luces", 7, 0);
+        row = row();
+        quick(row, "Encender", 9, 200);
+        quick(row, "Apagar", 9, 2000);
+    }
+
+    private LinearLayout row() {
+        LinearLayout row = new LinearLayout(this);
+        content.addView(row, -1, -2);
+        return row;
+    }
+
+    private void held(LinearLayout row, String label, int code) {
+        Button button = button(row, label, null);
+        button.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            int pointer = event.getPointerId(event.getActionIndex());
+            if (action == MotionEvent.ACTION_DOWN && armed && activePointer == -1) {
+                activePointer = pointer;
+                activeButton = button;
+                button.setPressed(true);
+                command(code, 0, true);
+            } else if (action == MotionEvent.ACTION_CANCEL ||
+                    ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP)
+                    && pointer == activePointer && button.isPressed())) {
+                if (activeButton == button) {
+                    activePointer = -1;
+                    activeButton = null;
+                    button.setPressed(false);
+                    if (armed) command(0, 0, false);
+                }
+            }
+            return true;
+        });
+    }
+
+    private void quick(LinearLayout row, String label, int code, int pulse) {
+        button(row, label, () -> { if (armed && activePointer == -1) command(code, pulse, false); });
+    }
+
+    private void activate() {
+        if (socket != null) return;
+        arm.setEnabled(false);
+        status.setText("Conectando…");
+        String encoded = Base64.encodeToString(token.getBytes(StandardCharsets.UTF_8),
+                Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+        Draft_6455 draft = new Draft_6455(Collections.emptyList(), Arrays.asList(new Protocol("iot-control"), new Protocol("token." + encoded)));
+        WebSocketClient client = new WebSocketClient(URI.create(API.replace("https:", "wss:")
+                + "/ws/vehiculos/" + vehicle), draft) {
+            @Override public void onOpen(ServerHandshake handshake) {
+                main.post(() -> {
+                    if (socket != this) return;
+                    connected = true;
+                    armed = true;
+                    status.setText("Mando activo.");
+                });
+            }
+            @Override public void onMessage(String message) {
+                main.post(() -> { if (socket == this) received(message); });
+            }
+            @Override public void onClose(int code, String reason, boolean remote) {
+                main.post(() -> { if (socket == this) fail("Conexión cerrada. Reactiva el mando."); });
+            }
+            @Override public void onError(Exception error) {
+                main.post(() -> { if (socket == this) fail("No se pudo conectar al mando."); });
+            }
+        };
+        client.addHeader("Origin", ORIGIN);
+        client.addHeader("ngrok-skip-browser-warning", "1");
+        socket = client;
+        client.connect();
+        main.postDelayed(() -> {
+            if (socket == client && !connected) fail("Tiempo de conexión agotado.");
+        }, 6000);
+    }
+
+    private void received(String raw) {
+        try {
+            JSONObject reply = new JSONObject(raw);
+            if (!"respuesta".equals(reply.optString("tipo"))) return;
+            int id = reply.optInt("id");
+            Runnable deadline = deadlines.remove(id);
+            if (deadline != null) main.removeCallbacks(deadline);
+            if (id != lastCommandId) return;
+            if (!reply.optBoolean("ok")) {
+                fail(reply.optString("error", "La API rechazó el comando."));
+                return;
+            }
+            JSONObject result = reply.optJSONObject("datos");
+            if (result == null || result.optBoolean("cancelado")) return;
+            status.setText(result.optBoolean("orden_enviada")
+                    ? "Orden enviada al dispositivo."
+                    : "Orden recibida sin confirmación del dispositivo.");
+        } catch (org.json.JSONException error) { fail("Respuesta del mando inválida."); }
+    }
+
+    private void command(int code, int pulse, boolean hold) {
+        JSONObject body = data("codigo", code, "intencion", ++intention);
+        try {
+            if (code == 9) body.put("pulso_ms", pulse);
+            if (code == 4 && hold) body.put("mantener", true);
+        } catch (org.json.JSONException error) { throw new IllegalStateException(error); }
+        main.removeCallbacks(heartbeat);
+        send("entrada", body, true);
+        pulseUntil = pulse > 0 ? android.os.SystemClock.uptimeMillis() + pulse : 0;
+        if ((code != 0 && hold) || pulse > 300) main.postDelayed(heartbeat, 300);
+    }
+
+    private void send(String action, JSONObject args, boolean track) {
+        if (socket == null || !socket.isOpen()) return;
+        int id = ++nextId;
+        if (track) {
+            lastCommandId = id;
+            Runnable deadline = () -> {
+                deadlines.remove(id);
+                if (id == lastCommandId && armed) fail("La API no confirmó la orden. Mando desarmado.");
+            };
+            deadlines.put(id, deadline);
+            main.postDelayed(deadline, 4000);
+        }
+        try { socket.send(data("id", id, "accion", action, "datos", args).toString()); }
+        catch (RuntimeException error) { fail("Se perdió el canal de control."); }
+    }
+
+    private void fail(String reason) {
+        disconnect();
+        status.setText(reason);
+    }
+
+    private void disconnect() {
+        armed = false;
+        connected = false;
+        if (activeButton != null) activeButton.setPressed(false);
+        activeButton = null;
+        pulseUntil = 0;
+        activePointer = -1;
+        main.removeCallbacks(heartbeat);
+        for (Runnable deadline : deadlines.values()) main.removeCallbacks(deadline);
+        deadlines.clear();
+        WebSocketClient previous = socket;
+        socket = null;
+        if (previous != null) previous.close();
+        if (arm != null) arm.setEnabled(true);
+    }
+
+    @Override protected void onPause() {
+        if (socket != null) {
+            disconnect();
+            status.setText("Mando desarmado al salir de pantalla.");
+        }
+        super.onPause();
+    }
+
+    @Override public void onBackPressed() {
+        if (vehicle != 0) {
+            disconnect();
+            vehicles();
+        } else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        disconnect();
+        network.shutdownNow();
+        super.onDestroy();
     }
 }

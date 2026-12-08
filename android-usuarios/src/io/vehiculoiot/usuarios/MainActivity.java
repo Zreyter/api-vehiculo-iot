@@ -2,6 +2,10 @@ package io.vehiculoiot.usuarios;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -41,7 +45,7 @@ public final class MainActivity extends Activity {
     private final HashMap<Integer, Runnable> deadlines = new HashMap<>();
     private final Runnable heartbeat = new Runnable() {
         @Override public void run() {
-            if (!armed || !connected || (activeButton == null
+            if (!armed || !connected || (activePointer == -1
                     && android.os.SystemClock.uptimeMillis() >= pulseUntil)) return;
             send("latido", new JSONObject(), false);
             main.postDelayed(this, 300);
@@ -70,7 +74,7 @@ public final class MainActivity extends Activity {
     private void page(String title) {
         screenVersion++;
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(17, 25, 31));
+        scroll.setBackgroundColor(Color.rgb(243, 241, 233));
         scroll.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
                 view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
@@ -94,7 +98,8 @@ public final class MainActivity extends Activity {
 
     private TextView text(String value, int size) {
         TextView view = new TextView(this);
-        view.setTextColor(Color.WHITE);
+        view.setTextColor(Color.rgb(31, 49, 40));
+        view.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         view.setTextSize(size);
         view.setText(value);
         view.setPadding(0, dp(8), 0, dp(8));
@@ -109,10 +114,22 @@ public final class MainActivity extends Activity {
     private Button button(LinearLayout parent, String label, Runnable action) {
         Button button = new Button(this);
         button.setText(label);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setTextSize(14);
+        button.setTextColor(Color.rgb(255, 253, 246));
+        GradientDrawable surface = new GradientDrawable();
+        surface.setColor(label.equals("DETENER") ? Color.rgb(174, 43, 43) : Color.rgb(22, 44, 37));
+        surface.setCornerRadius(dp(14));
+        button.setBackground(surface);
+        button.setPadding(dp(8), dp(10), dp(8), dp(10));
+        button.setBackgroundTintList(null);
         button.setAllCaps(false);
         button.setMinHeight(dp(54));
-        if (parent == content) parent.addView(button, -1, -2);
-        else parent.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams layout = parent == content
+                ? new LinearLayout.LayoutParams(-1, -2)
+                : new LinearLayout.LayoutParams(0, -2, 1);
+        layout.setMargins(dp(4), dp(5), dp(4), dp(5));
+        parent.addView(button, layout);
         if (action != null) button.setOnClickListener(view -> action.run());
         return button;
     }
@@ -121,8 +138,9 @@ public final class MainActivity extends Activity {
         EditText field = new EditText(this);
         field.setHint(hint);
         field.setContentDescription(hint);
-        field.setTextColor(Color.WHITE);
-        field.setHintTextColor(Color.LTGRAY);
+        field.setTextColor(Color.rgb(31,49,40));
+        field.setHintTextColor(Color.rgb(88,103,91));
+        field.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         field.setInputType(type);
         content.addView(field, -1, -2);
         return field;
@@ -246,24 +264,14 @@ public final class MainActivity extends Activity {
         button("Mis vehículos", () -> { disconnect(); vehicles(); });
         arm = button("Activar mando", this::activate);
         Button stop = button("DETENER", () -> { disconnect(); status.setText("Mando desarmado."); });
-        stop.setTextColor(Color.rgb(150, 15, 15));
+        stop.setTextColor(Color.WHITE);
         status.setText("Mando desarmado.");
-        text("Desplazamiento", 19);
-        LinearLayout row = row();
-        held(row, "Avanzar", 2);
-        held(row, "Retroceder", 3);
-        row = row();
-        held(row, "Giro izquierda", 10);
-        held(row, "Giro derecha", 13);
-        text("Pala", 19);
-        row = row();
-        held(row, "Pala izquierda", 1);
-        held(row, "Pala derecha", 4);
-        row = row();
-        held(row, "Agarrar", 11);
-        held(row, "Soltar", 12);
+        text("Mantén y mueve las palancas para controlar", 15);
+        LinearLayout sticks = row();
+        joystick(sticks, "Desplazamiento", 2, 3, 10, 13);
+        joystick(sticks, "Pala", 11, 12, 1, 4);
         text("Funciones", 19);
-        row = row();
+        LinearLayout row = row();
         quick(row, "Silencio", 5, 0);
         quick(row, "Velocidad", 6, 0);
         quick(row, "Luces", 7, 0);
@@ -276,6 +284,63 @@ public final class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         content.addView(row, -1, -2);
         return row;
+    }
+
+    private void joystick(LinearLayout parent, String label, int up, int down, int left, int right) {
+        LinearLayout group = new LinearLayout(this);
+        group.setOrientation(LinearLayout.VERTICAL);
+        parent.addView(group, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView title = new TextView(this);
+        title.setText(label);
+        title.setTextColor(Color.rgb(31,49,40));
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setGravity(17);
+        group.addView(title, -1, dp(36));
+        group.addView(new View(this) {
+            final Paint paint = new Paint(3);
+            float x, y;
+            int code;
+            boolean touching;
+            @Override protected void onDraw(Canvas canvas) {
+                float cx = getWidth()/2f, cy = getHeight()/2f;
+                float radius = Math.min(cx,cy)-dp(12);
+                paint.setColor(Color.rgb(217,216,204));
+                canvas.drawCircle(cx,cy,radius,paint);
+                paint.setColor(Color.rgb(255,253,246));
+                canvas.drawCircle(cx,cy,radius-dp(3),paint);
+                paint.setColor(Color.rgb(88,103,91));
+                paint.setTextSize(dp(18)); paint.setTextAlign(Paint.Align.CENTER);
+                canvas.drawText("↑",cx,cy-radius+dp(24),paint);
+                canvas.drawText("↓",cx,cy+radius-dp(12),paint);
+                canvas.drawText("←",cx-radius+dp(20),cy+dp(5),paint);
+                canvas.drawText("→",cx+radius-dp(20),cy+dp(5),paint);
+                paint.setColor(Color.rgb(22,44,37));
+                canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,radius*.30f,paint);
+                paint.setColor(Color.rgb(242,180,65));
+                canvas.drawCircle(cx+x*radius*.55f,cy+y*radius*.55f,dp(6),paint);
+            }
+            @Override public boolean onTouchEvent(MotionEvent event) {
+                int action=event.getActionMasked();
+                if (action==MotionEvent.ACTION_DOWN) {
+                    if(!armed || activePointer!=-1) return false;
+                    activePointer=event.getPointerId(0); touching=true;
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                if(!touching) return false;
+                if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL || !armed) {
+                    touching=false;activePointer=-1;x=y=0;code=0;
+                    main.removeCallbacks(heartbeat);
+                    if(armed) command(0,0,false);
+                    invalidate();return true;
+                }
+                x=Math.max(-1,Math.min(1,(event.getX()-getWidth()/2f)/(getWidth()*.4f)));
+                y=Math.max(-1,Math.min(1,(event.getY()-getHeight()/2f)/(getHeight()*.4f)));
+                int next = Math.max(Math.abs(x),Math.abs(y))<.25f ? 0
+                        : Math.abs(y)>=Math.abs(x) ? (y<0?up:down) : (x<0?left:right);
+                if(code!=next) {code=next;command(code,0,true);}
+                invalidate();return true;
+            }
+        }, new LinearLayout.LayoutParams(-1,dp(190)));
     }
 
     private void held(LinearLayout row, String label, int code) {

@@ -2,8 +2,12 @@ package io.vehiculoiot.usuarios;
 
 import android.app.Activity;
 import android.content.MutableContextWrapper;
+import android.content.Context;
+import android.content.ComponentName;
+import android.os.Build;
 import android.os.CancellationSignal;
 import android.view.View;
+import android.view.autofill.AutofillManager;
 import androidx.core.content.ContextCompat;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -32,9 +36,39 @@ final class SavedPasswords {
     }
 
     static void attach(View field,Consumer<GetCredentialResponse> selected) {
+        if (usesOperaAutofill(field.getContext())) {
+            // Opera publica AutofillService, no CredentialProviderService.
+            CredentialManagerViewHandler.setPendingGetCredentialRequest(field,null);
+            return;
+        }
         // Android 15/16 entrega las sugerencias de credenciales por este callback.
         CredentialManagerViewHandler.setPendingGetCredentialRequest(field,
                 new PendingGetCredentialRequest(request(),response -> { selected.accept(response); return Unit.INSTANCE; }));
+    }
+
+    static boolean usesOperaAutofill(Context context) {
+        if (Build.VERSION.SDK_INT < 26) return false;
+        AutofillManager manager=context.getSystemService(AutofillManager.class);
+        if (manager == null || !manager.isEnabled()) return false;
+        if (Build.VERSION.SDK_INT < 28) return true;
+        try {
+            ComponentName service=manager.getAutofillServiceComponentName();
+            return service != null && service.getPackageName().startsWith("com.opera.");
+        } catch (RuntimeException unavailable) { return false; }
+    }
+
+    static boolean requestOperaAutofill(Activity activity,View mail,View password,Runnable requested) {
+        if (Build.VERSION.SDK_INT < 26 || !usesOperaAutofill(activity)) return false;
+        AutofillManager manager=activity.getSystemService(AutofillManager.class);
+        CredentialManagerViewHandler.setPendingGetCredentialRequest(mail,null);
+        CredentialManagerViewHandler.setPendingGetCredentialRequest(password,null);
+        mail.requestFocus();
+        mail.post(() -> {
+            if (activity.isFinishing() || activity.isDestroyed() || !mail.isAttachedToWindow()) return;
+            requested.run();
+            manager.requestAutofill(mail);
+        });
+        return true;
     }
 
     static void choose(Activity activity,CancellationSignal signal,Callback callback) {

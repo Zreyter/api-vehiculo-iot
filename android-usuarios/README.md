@@ -1,6 +1,6 @@
-# Mando IoT Usuarios 1.7
+# Mando IoT Usuarios 1.8
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.7, código 8).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.8, código 9).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
@@ -25,7 +25,15 @@ contraseña para Autofill y cierre explícito del contexto tras un acceso válid
 No se guarda la contraseña en preferencias ni en archivos. El sitio publica
 `/.well-known/assetlinks.json` con la firma original para asociar sus credenciales
 con esta app. El proveedor de autollenado sigue siendo el elegido por el usuario.
-En Android 15/16, cada campo también declara una solicitud de Credential Manager:
+Cuando Opera está seleccionado como servicio de autocompletado, la versión 1.8
+usa directamente AutofillManager y el botón **Autocompletar con Opera** solicita
+el llenado del formulario al servicio de Opera. En este caso se retiran las
+solicitudes de Credential Manager de ambos campos para evitar que Android 15/16
+redirija la selección al proveedor de credenciales. Se conservan las mismas vistas
+y sus IDs al regresar de la autenticación de Opera, y se vuelve a detectar el
+proveedor al reanudar la app.
+
+Con otros proveedores, cada campo declara una solicitud de Credential Manager:
 su callback coloca explícitamente el correo y la contraseña seleccionados en
 ambos campos. El botón **Usar contraseña guardada** abre el mismo proveedor
 mediante la API nativa, como alternativa a las sugerencias del teclado. La
@@ -96,7 +104,11 @@ de valores Autofill y la selección de credenciales en los campos reales en
 Android 8, 15 y 16. Cubren sugerencias de ambos campos, regreso del selector,
 cancelación y respuestas atrasadas con credenciales de prueba. El proveedor
 se sustituye por una selección controlada; no se accede a una cuenta de Google
-real en estas pruebas. Las pruebas de movimiento comprueban
+real en estas pruebas. Nueve casos adicionales verifican la ruta de Opera en
+Android 9, 15 y 16, incluyendo cambio de proveedor y regreso de autenticación.
+El ensayo con Opera real en el emulador Android 16 no pudo completarse: Opera
+rechazó la arquitectura del emulador, por lo que no constituye una prueba del
+llenado de su gestor. Las pruebas de movimiento comprueban
 los ocho códigos, pérdida y cambio de gesto, zona neutra, límites y palabra Kiwi.
 El script verifica firma y alineación antes de generar la descarga y su
 archivo `.apk.sha256`. La descarga pública se compara con el archivo compilado.
@@ -106,6 +118,6 @@ El modelo incluido procede de
 Su SHA-256 es `97952348cf6a6a4915c2ea1496b4b37ebabc50cbbf80571435643c455f2b0482`.
 Las versiones de las bibliotecas están fijadas en `build.gradle`.
 
-Las pruebas automáticas no verifican la selección en la interfaz de Google
+Las pruebas automáticas no verifican la selección en la interfaz de Opera o Google
 Password Manager, la cámara, el micrófono ni el sensor de un teléfono real.
 Tampoco prueban movimientos físicos del vehículo; estos requieren el dispositivo.

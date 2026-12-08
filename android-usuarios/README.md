@@ -1,6 +1,6 @@
-# Mando IoT Usuarios 1.6
+# Mando IoT Usuarios 1.7
 
-Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.6, código 7).
+Aplicación Android nativa (`io.vehiculoiot.usuarios`, versión 1.7, código 8).
 Usa vistas Android y Canvas para las palancas; no incorpora WebView ni abre
 el sitio para controlar. Conserva el acceso comercial, Mis vehículos y el
 control del vehículo asignado mediante los contratos existentes de la API.
@@ -25,6 +25,14 @@ contraseña para Autofill y cierre explícito del contexto tras un acceso válid
 No se guarda la contraseña en preferencias ni en archivos. El sitio publica
 `/.well-known/assetlinks.json` con la firma original para asociar sus credenciales
 con esta app. El proveedor de autollenado sigue siendo el elegido por el usuario.
+En Android 15/16, cada campo también declara una solicitud de Credential Manager:
+su callback coloca explícitamente el correo y la contraseña seleccionados en
+ambos campos. El botón **Usar contraseña guardada** abre el mismo proveedor
+mediante la API nativa, como alternativa a las sugerencias del teclado. La
+selección puede pausar la actividad sin perderse; las respuestas atrasadas de
+una pantalla anterior se descartan. Cancelar conserva lo escrito manualmente.
+La app no inicia sesión ni envía la contraseña a la API hasta pulsar **Iniciar
+sesión**. Google confirmó la asociación pública sitio/app durante esta entrega.
 
 - **Manual:** las dos palancas y las funciones Silencio, Velocidad, Luces,
   Encender y Apagar. Los códigos y pulsos existentes se conservan.
@@ -46,7 +54,8 @@ con esta app. El proveedor de autollenado sigue siendo el elegido por el usuario
   implementación previa de giroscopio en el historial web revisado.
   Desde 1.6, con pantalla hacia arriba y borde inferior hacia el usuario,
   bajar el borde superior solicita avanzar; subirlo solicita retroceder.
-  La inversión se aplica únicamente al avance/retroceso del giroscopio.
+  Desde 1.7, el mismo sentido se aplica a la pala: bajar el borde superior
+  solicita agarrar; subirlo solicita soltar. Los giros conservan su dirección.
 
 Los modos son excluyentes. DETENER, salir, perder el foco o cambiar de orientación
 cancelan la entrada y las secuencias pendientes. Cámara y micrófono solo se piden
@@ -83,7 +92,11 @@ Certificado original, SHA-256:
 
 El proceso de entrega ejecuta `testDebugUnitTest`, `lintRelease` y
 `assembleRelease`. Las pruebas Android con Robolectric comprueban la escritura
-de valores Autofill en los campos reales. Las pruebas de movimiento comprueban
+de valores Autofill y la selección de credenciales en los campos reales en
+Android 8, 15 y 16. Cubren sugerencias de ambos campos, regreso del selector,
+cancelación y respuestas atrasadas con credenciales de prueba. El proveedor
+se sustituye por una selección controlada; no se accede a una cuenta de Google
+real en estas pruebas. Las pruebas de movimiento comprueban
 los ocho códigos, pérdida y cambio de gesto, zona neutra, límites y palabra Kiwi.
 El script verifica firma y alineación antes de generar la descarga y su
 archivo `.apk.sha256`. La descarga pública se compara con el archivo compilado.

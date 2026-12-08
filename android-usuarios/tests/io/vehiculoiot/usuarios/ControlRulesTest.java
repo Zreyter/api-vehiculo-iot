@@ -44,7 +44,7 @@ public class ControlRulesTest {
         assertEquals(13,tilt.update(9,0,false));
         assertEquals(0,tilt.update(6,0,false));
         assertEquals(0,tilt.update(10,0,false));
-        assertEquals(11,tilt.update(0,-20,true));
+        assertEquals(12,tilt.update(0,-20,true));
         assertEquals(0,tilt.update(80,0,true));
         assertEquals(0,tilt.update(Float.POSITIVE_INFINITY,0,true));
     }
@@ -61,15 +61,15 @@ public class ControlRulesTest {
         assertEquals("para",wake.accept("¡Alto!",9000));
         assertEquals("para",wake.accept("Kiwi, para",10000));
     }
-    @Test public void tiltInvertsOnlyVehicleForwardAndReverse() {
+    @Test public void tiltInvertsVehicleAndBucketVerticalDirectionsWhileKeepingTurns() {
         ControlRules.Tilt tilt=new ControlRules.Tilt();
         assertEquals(2,tilt.update(0,20,false));
         assertEquals(3,tilt.update(0,-20,false));
         assertEquals(10,tilt.update(-20,0,false));
         assertEquals(13,tilt.update(20,0,false));
         assertEquals(0,tilt.update(0,0,false));
-        assertEquals(11,tilt.update(0,-20,true));
-        assertEquals(12,tilt.update(0,20,true));
+        assertEquals(12,tilt.update(0,-20,true));
+        assertEquals(11,tilt.update(0,20,true));
         assertEquals(1,tilt.update(-20,0,true));
         assertEquals(4,tilt.update(20,0,true));
     }

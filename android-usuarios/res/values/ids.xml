@@ -2,6 +2,7 @@
     <item name="login_email" type="id" />
     <item name="login_password" type="id" />
     <item name="login_form" type="id" />
+    <item name="login_saved_password" type="id" />
     <item name="vehicle_stick" type="id" />
     <item name="bucket_stick" type="id" />
     <item name="vehicle_stick_order" type="id" />

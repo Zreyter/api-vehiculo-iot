@@ -6,6 +6,9 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.SystemClock;
+import android.os.CancellationSignal;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.PasswordCredential;
 import android.view.autofill.AutofillManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -79,6 +82,8 @@ public final class MainActivity extends ComponentActivity {
     private final java.util.ArrayList<Runnable> stickResets = new java.util.ArrayList<>();
     private final java.util.ArrayList<java.util.function.IntConsumer> stickDisplays = new java.util.ArrayList<>();
     private Runnable stickExpiry;
+    private CancellationSignal savedPasswordRequest;
+    private SavedPasswords.Picker savedPasswordPicker = SavedPasswords::choose;
     private String inputMode = "manual", pendingMode;
     private int pendingScreen, assistCode, voiceRun;
     private boolean voiceBusy, resumed, permissionReady;
@@ -115,6 +120,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void page(String title) {
+        cancelSavedPasswordRequest();
         screenVersion++;
         arm = null;
         modeButtons.clear(); quickButtons.clear();
@@ -329,8 +335,19 @@ public final class MainActivity extends ComponentActivity {
             mail.setAutofillHints(View.AUTOFILL_HINT_USERNAME, View.AUTOFILL_HINT_EMAIL_ADDRESS);
             password.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
         }
+        final int loginVersion=screenVersion;
+        java.util.function.Consumer<GetCredentialResponse> selected=response -> runOnUiThread(() -> {
+            if (loginVersion == screenVersion) fillSavedPassword(response,mail,password);
+        });
+        SavedPasswords.attach(mail,selected);
+        SavedPasswords.attach(password,selected);
+        Button saved=button("Usar contraseña guardada",null);
+        saved.setId(R.id.login_saved_password);
+        saved.setOnClickListener(view -> chooseSavedPassword(mail,password,saved));
         Button enter = button("Iniciar sesión", null);
         enter.setOnClickListener(view -> {
+            cancelSavedPasswordRequest();
+            saved.setEnabled(true);
             String email = mail.getText().toString().trim();
             String secret = password.getText().toString();
             if (email.isEmpty() || secret.isEmpty()) {
@@ -352,6 +369,52 @@ public final class MainActivity extends ComponentActivity {
                 vehicles();
             }, () -> enter.setEnabled(true));
         });
+    }
+
+    private void fillSavedPassword(GetCredentialResponse response,EditText mail,EditText password) {
+        if (isFinishing() || isDestroyed() || findViewById(R.id.login_email) != mail || findViewById(R.id.login_password) != password) return;
+        if (!(response.getCredential() instanceof PasswordCredential)) {
+            status.setText("Selecciona una contraseña guardada para esta cuenta."); return;
+        }
+        cancelSavedPasswordRequest();
+        View saved=findViewById(R.id.login_saved_password);
+        if (saved != null) saved.setEnabled(true);
+        PasswordCredential credential=(PasswordCredential)response.getCredential();
+        mail.setText(credential.getId());
+        password.setText(credential.getPassword());
+        password.setSelection(password.length());
+        status.setText("Acceso guardado colocado. Pulsa Iniciar sesión.");
+    }
+
+    private void chooseSavedPassword(EditText mail,EditText password,Button saved) {
+        cancelSavedPasswordRequest();
+        CancellationSignal selection=new CancellationSignal();
+        savedPasswordRequest=selection;
+        int version=screenVersion;
+        saved.setEnabled(false);
+        status.setText("Selecciona tu contraseña guardada…");
+        savedPasswordPicker.choose(this,selection,new SavedPasswords.Callback() {
+            private boolean current() { return savedPasswordRequest==selection && !selection.isCanceled() && version==screenVersion && !isFinishing() && !isDestroyed(); }
+            @Override public void selected(GetCredentialResponse response) {
+                runOnUiThread(() -> {
+                    if (!current()) return;
+                    savedPasswordRequest=null; saved.setEnabled(true);
+                    fillSavedPassword(response,mail,password);
+                });
+            }
+            @Override public void failed(String message) {
+                runOnUiThread(() -> {
+                    if (!current()) return;
+                    savedPasswordRequest=null; saved.setEnabled(true); status.setText(message);
+                });
+            }
+        });
+    }
+
+    private void cancelSavedPasswordRequest() {
+        CancellationSignal previous=savedPasswordRequest;
+        savedPasswordRequest=null;
+        if (previous != null) previous.cancel();
     }
 
     private void vehicles() {
@@ -874,6 +937,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        cancelSavedPasswordRequest();
         disconnect();
         network.shutdownNow();
         super.onDestroy();

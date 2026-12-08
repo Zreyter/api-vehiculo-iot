@@ -44,8 +44,8 @@ final class ControlRules {
                     || Math.abs(xDegrees) > 65 || Math.abs(yDegrees) > 65) return previous = 0;
             float max = Math.max(Math.abs(xDegrees), Math.abs(yDegrees));
             if (max < 7 || (previous == 0 && max < 12)) return previous = 0;
-            // Inclinación del vehículo: bajar el borde superior avanza; subirlo retrocede.
-            return previous = direction(xDegrees, bucket ? yDegrees : -yDegrees, bucket);
+            // Bajar el borde superior avanza o agarra; subirlo retrocede o suelta.
+            return previous = direction(xDegrees, -yDegrees, bucket);
         }
         void reset() { previous = 0; }
     }

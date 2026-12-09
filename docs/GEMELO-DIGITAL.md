@@ -4,7 +4,9 @@
 
 Prototipo en la rama `practica-5-4-gemelo-digital`, basado en `main` del 8 de diciembre de 2026 (`31449c9`). El propietario confirmó un **largo total aproximado de 20 cm**. Las dimensiones de las piezas se definen en el código; no se pide llenar un formulario de medidas ni se modifica el esquema de RDS.
 
-Solo el largo procede del propietario. Las demás proporciones, colores, límites y velocidades son supuestos de desarrollo pendientes de fotografías. El modelo todavía no se presenta como una reproducción fiel de la unidad física. Tampoco se afirma un error dimensional menor al 5 %, una velocidad calibrada o una posición física medida.
+El largo procede del propietario. El 9 de diciembre se recibieron cuatro fotografías de la propia excavadora: perspectivas de ambos lados, vista superior y trasera. Se adaptaron la carrocería naranja con parte trasera redondeada, cabina blanca adelantada con rejilla gris y baliza, cubierta de motor y barandillas grises, orugas oscuras con cubiertas laterales, brazos de dos placas, cucharón metálico cóncavo con seis dientes y rótulos 970/TOP, TRUCK y EXCAVATOR. Los textos se forman con geometría vectorial compacta, sin fuentes ni texturas externas. Las fotos no se publican en el repositorio.
+
+Las proporciones se estiman a partir de las fotografías. Límites y velocidades todavía son supuestos de desarrollo pendientes de calibración. No se afirma un error dimensional menor al 5 %, una velocidad calibrada o una posición física medida. Las piezas ocultas y la mecánica interna se simplifican.
 
 ## Uso local
 
@@ -41,7 +43,7 @@ La geometría original se construye con grupos Three.js equivalentes a una jerar
 | Dato | Definición / procedencia |
 | --- | --- |
 | Largo total | 0.20 m en pose inicial; referencia aproximada proporcionada por el propietario. |
-| Otras dimensiones | Proporciones provisionales del código; no son medidas reales. |
+| Otras dimensiones | Proporciones estimadas de las cuatro fotos; no son medidas reales. |
 | Ejes | +X frente, +Y arriba, Z transversal; suelo Y=0. |
 | Plataforma | `turret_pivot`, eje Y. |
 | Brazo, antebrazo, cucharón | `boom_pivot`, `stick_pivot`, `bucket_pivot`, ejes Z locales. |
@@ -78,8 +80,8 @@ La revisión visual no se completó: el navegador de revisión no alcanzó el se
 
 ## Pendientes para la entrega final
 
-1. Recibir fotografías de la propia grúa: frente, atrás, laterales y arriba; idealmente también a 45°. No se pide volver a capturar todas las medidas. El largo aproximado de 20 cm ya está definido.
-2. Adaptar silueta, color, tipo de rodadura, cucharón/pinza y articulaciones a esas referencias. Comparar seis vistas. Una reconstrucción por fotos y tamaño aproximado no garantiza precisión dimensional del 5 %.
+1. Referencias recibidas: las cuatro fotos ya permitieron adaptar la apariencia. No se pide capturar todas las medidas. El largo aproximado de 20 cm ya está definido.
+2. Revisar la adaptación con el propietario y comparar vistas del visor con las fotografías, especialmente partes ocultas y posiciones de pasadores. Una reconstrucción por fotos y tamaño aproximado no garantiza precisión dimensional del 5 %.
 3. Probar el visor y los cuatro modos en móvil y escritorio; registrar FPS, latencia local y las limitaciones reales del dispositivo.
 4. Verificar contratos con Swagger/Postman y WSS externo contra la API vigente, incluida operación sin placa y pérdida de conexión.
 5. Calibrar velocidades y límites con pruebas físicas autorizadas y parada local. Documentar diferencias sin afirmar posición medida en ausencia de sensores.

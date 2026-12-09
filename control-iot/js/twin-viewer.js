@@ -11,7 +11,7 @@ export class TwinViewer {
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.35;
-    renderer.domElement.setAttribute('aria-label', 'Modelo 3D provisional de la excavadora de 20 centímetros');
+    renderer.domElement.setAttribute('aria-label', 'Modelo 3D de la excavadora naranja 970, adaptado a fotografías, de aproximadamente 20 centímetros');
     renderer.domElement.setAttribute('role', 'img'); renderer.domElement.tabIndex = 0;
     container.prepend(renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(36, 1, .001, 10);

@@ -10,10 +10,21 @@ test('el largo neutro mide 0.20 m y la jerarquía conserva sus pivotes', () => {
   const { root, nodes } = createExcavator();
   const dimensions = new Box3().setFromObject(root).getSize(new Vector3());
   assert.ok(Math.abs(dimensions.x - .2) < 1e-7);
+  assert.ok(new Box3().setFromObject(root).min.y >= 0, 'La pose inicial debe quedar sobre el suelo');
   for (const name of ['chassis','track_left','track_right','turret_pivot','boom_pivot','stick_pivot','bucket_pivot']) assert.equal(nodes[name].name, name);
   assert.equal(nodes.boom_pivot.parent, nodes.turret_pivot);
   assert.equal(nodes.stick_pivot.parent, nodes.boom_pivot);
   assert.equal(nodes.bucket_pivot.parent, nodes.stick_pivot);
+});
+
+test('la adaptación conserva cabina protegida, seis dientes y marcas de la unidad 970', () => {
+  const { root, nodes } = createExcavator();
+  assert.equal(root.userData.reference, 'owner-970-four-photos');
+  assert.equal(nodes.bucket_teeth.children.length, 6);
+  assert.equal(nodes.cabin_cage.parent, nodes.cabin);
+  for (const name of ['orange_housing','white_cabin','bucket_shell','rear_970','rear_excavator','roof_beacon']) {
+    assert.ok(root.getObjectByName(name), name);
+  }
 });
 test('girar un padre no cambia las posiciones locales ni separa los hijos', () => {
   const model = createExcavator(), motion = new TwinMotion();

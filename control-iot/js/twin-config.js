@@ -1,15 +1,15 @@
 /** Metros, +X frente, +Y arriba. Solo el largo fue indicado por el propietario. */
 export const modelSpec = Object.freeze({
   length: .20, trackSeparation: .058, trackLength: .112, trackWidth: .018,
-  boomLength: .063, stickLength: .050,
+  boomLength: .075, stickLength: .052,
   reference: 'Largo total aproximado indicado por el propietario: 20 cm.',
-  fidelity: 'Prototipo provisional. Proporciones, colores y articulaciones pendientes de fotografías.',
+  fidelity: 'Adaptado a cuatro fotografías de la excavadora 970 del propietario. Proporciones estimadas; cinemática pendiente de calibración física.',
 });
 export const joints = Object.freeze({
   turret: { min: -Math.PI, max: Math.PI, initial: 0, speed: .8 },
-  boom: { min: .25, max: 1.25, initial: .80, speed: .45 },
-  stick: { min: -1.8, max: -.35, initial: -1.1, speed: .6 },
-  bucket: { min: -1.1, max: .65, initial: -.45, speed: .9 },
+  boom: { min: .10, max: 1.25, initial: .24, speed: .45 },
+  stick: { min: -1.8, max: -.35, initial: -1.38, speed: .6 },
+  bucket: { min: -.55, max: 1.0, initial: .0, speed: .9 },
 });
 /** Códigos del controlador existente. No se inventan órdenes para brazo/antebrazo. */
 export const motionCodes = Object.freeze([1, 2, 3, 4, 10, 11, 12, 13]);

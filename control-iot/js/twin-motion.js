@@ -11,6 +11,12 @@ export class TwinMotion {
     this.known = false;
   }
   stop() { this.code = 0; this.remaining = 0; }
+  hold(code) {
+    if (!motionCodes.includes(code)) return false;
+    this.code = code;
+    this.remaining = Infinity;
+    return true;
+  }
   command(code, milliseconds = 500) {
     if (code === 0) { this.stop(); return true; }
     if (!motionCodes.includes(code) || !Number.isFinite(milliseconds) || milliseconds <= 0) return false;

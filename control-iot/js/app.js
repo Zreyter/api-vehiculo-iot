@@ -17,6 +17,7 @@ class DrivePage {
     this.practice = new PracticeControl(this.api, $('receipt'), vehicleId);
     this.modelMotion = new TwinMotion();
     this.modelRequest = 0;
+    this.modelHeldCode = 0;
     $('operation-mode').onchange = () => {
       this.stopModel();
       this.practice.enabled = $('operation-mode').value === 'rest';
@@ -31,12 +32,16 @@ class DrivePage {
     this.stickInputs = new Map();
     this.controller = createController({
       send: (code, target, options) => this.send(code, options, target.camera),
-      changed: () => this.render(),
+      changed: ({ heldCode }) => {
+        this.updateHeldModel(heldCode);
+        this.render();
+      },
       fault: error => { this.show(error.message); void this.stop(); },
       notice: message => this.show(message),
     });
     const inputs = { enabled: () => this.controller.snapshot().armed && !this.assist?.cameraActive,
       press: (code, source) => this.press(code, source),
+      replace: (code, source) => this.press(code, source, { replace: true }),
       release: source => this.releaseInput(source) };
     this.sticks = [
       new Joystick($('vehicle-stick'), vehicleDirections, inputs),
@@ -144,6 +149,18 @@ class DrivePage {
     this.modelMotion.stop();
   }
 
+  updateHeldModel(code) {
+    if (this.modelHeldCode === code) return;
+    if (!code) {
+      this.stopModel();
+      return;
+    }
+    if (this.modelMotion.hold(code)) {
+      this.modelRequest++;
+      this.modelHeldCode = code;
+    }
+  }
+
   show(message) { $('notice').textContent = message || ''; }
 
   finishDemo(detail) {
@@ -232,11 +249,11 @@ class DrivePage {
       !this.controller.snapshot().armed && !document.hidden;
   }
 
-  press(code, source) {
+  press(code, source, options) {
     if (code === 0) { void this.stop(); return; }
     if (source === 'camera' ? !this.assist.camera.stream : this.assist.cameraActive) return;
     if (code === 8) { if (!document.hidden) void this.runDemo(); return; }
-    if (document.hidden || !this.controller.press(code, source)) return;
+    if (document.hidden || !this.controller.press(code, source, options)) return;
     if (source.startsWith('key:') || source.startsWith('pad:')) {
       this.stickInputs.set(source, code);
       this.showStickInputs();
@@ -271,19 +288,12 @@ class DrivePage {
   async send(code, options, camera = false) {
     if (!this.api.socket || (code !== 0 && options.stillWanted?.() === false)) return cancelledOrder;
     const revision = this.revision;
-    this.stopModel();
-    const viewRequest = this.modelRequest;
-    const updateModel = result => {
-      if (viewRequest !== this.modelRequest || revision !== this.revision || !code || result.cancelado ||
-          options.stillWanted?.() === false) return;
-      const animated = this.modelMotion.command(code, options.duration ?? 800);
-      this.modelHeldCode = animated && options.duration === undefined && result.sesion_activa === true ? code : 0;
-    };
-    if (this.practice.enabled) {
-      const result = await this.practice.move(code, options);
-      updateModel(result);
-      return result;
-    }
+    const timed = options.duration !== undefined;
+    const viewRequest = timed ? ++this.modelRequest : this.modelRequest;
+    if (timed && !code) this.stopModel();
+    // Las entradas mantenidas se reflejan desde el mando local.
+    // Las secuencias temporizadas de voz conservan la confirmación de la API.
+    if (this.practice.enabled) return this.practice.move(code, options);
     const action = actions.find(item => item.code === code);
     const data = { codigo: action.wireCode ?? code, intencion: ++this.intent };
     if (data.codigo === bucketDirections.right && options.duration === undefined) data.mantener = true;
@@ -292,7 +302,10 @@ class DrivePage {
     const result = await this.api.call('entrada', data);
     if (revision !== this.revision || data.intencion !== this.intent || result.cancelado) return result;
     this.lease = result.sesion_activa === true;
-    if (!result.registro_ocupado && (result.recibida || result.orden_enviada || result.salidas_confirmadas)) updateModel(result);
+    if (timed && code && viewRequest === this.modelRequest && !result.registro_ocupado && !result.requiere_nueva_entrada &&
+        options.stillWanted?.() !== false && (result.recibida || result.orden_enviada || result.salidas_confirmadas)) {
+      this.modelMotion.command(code, options.duration);
+    }
     this.cameraOrder = code && this.assist.camera.stream ? result : null;
     if (this.assist.camera.stream) this.assist.renderCameraMovement();
     if (result.orden_enviada) this.show(code === 0 ? 'Parada enviada por WebSocket' : 'Orden enviada por WebSocket');
@@ -312,6 +325,7 @@ class DrivePage {
 
   async release() {
     // Se libera la sesión por el mismo canal, aunque una orden siga en vuelo.
+    this.stopModel();
     this.lease = false;
     const cancel = this.execution || this.startingDemo;
     this.execution = null;
@@ -372,9 +386,6 @@ class DrivePage {
       const result = await this.api.call(execution ? 'demo_latido' : 'latido', {}, heartbeatTimeout);
       if (!execution && result.sesion_activa === false && revision === this.revision && intent === this.intent) {
         this.lease = false;
-        this.stopModel();
-      } else if (!execution && revision === this.revision && intent === this.intent && this.modelHeldCode) {
-        this.modelMotion.command(this.modelHeldCode, 800);
       }
     }
     catch (error) {
@@ -458,9 +469,11 @@ class DrivePage {
       if ($('gamepad').textContent !== gamepad) $('gamepad').textContent = gamepad;
       for (const action of actions) {
         const binding = action.code === 14 ? 'b6' : action.pad;
-        const source = 'pad:' + binding;
-        if (this.padInputs.has(binding) && !next.has(binding)) this.releaseInput(source);
-        if (this.api.socket && next.has(binding) && !this.padInputs.has(binding)) this.press(action.code, source);
+        if (this.api.socket && next.has(binding) && !this.padInputs.has(binding)) this.press(action.code, 'pad:' + binding);
+      }
+      // Procesa primero las nuevas direcciones de este cuadro del mando.
+      for (const binding of this.padInputs) {
+        if (!next.has(binding)) this.releaseInput('pad:' + binding);
       }
       this.padInputs = next;
       requestAnimationFrame(poll);

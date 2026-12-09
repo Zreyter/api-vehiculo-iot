@@ -44,7 +44,8 @@
     let pulse = null, pulseTimer = null, power = 'unknown', stopFailed = false;
     let sending = null, revision = 0, priority = null;
     const pressed = new Map();
-    const snapshot = () => ({armed, active, confirmed, pending: !!pumping || !!priority, pulse: pulse?.code ?? null, power, stopFailed});
+    const snapshot = () => ({armed, active, confirmed, pending: !!pumping || !!priority, pulse: pulse?.code ?? null,
+      heldCode: armed && !pulse && desired === latest() ? desired : 0, power, stopFailed});
     const notify = () => changed(snapshot());
     const latest = () => Array.from(pressed.values()).filter(x => x.held).at(-1)?.code ?? 0;
     function clearPulse() {
@@ -126,13 +127,18 @@
         context = target; active = null; desired = null; stopFailed = false;
         pressed.clear(); armed = true; notify(); return true;
       },
-      press(code, source) {
+      press(code, source, {replace = false} = {}) {
         if (code === 0) { halt('Parada'); return true; }
         const action = actions.find(a => a.code === code);
-        if (!armed || pulse || !action || !context.commands.has(code) || pressed.has(source)) return false;
+        if (!armed || pulse || !action || !context.commands.has(code)) return false;
+
+        const held = action.held && !(context.pulseCodes ?? pulseCodes).includes(code);
+        const previous = pressed.get(source);
+        if (previous && (!replace || !held || !previous.held || previous.code === code)) return false;
 
         notice('');
-        const held = action.held && !(context.pulseCodes ?? pulseCodes).includes(code);
+        // Cambiar la dirección de un mismo mando conserva su pulsación.
+        if (previous) pressed.delete(source);
         pressed.set(source, {code, held});
         if (!held) pulse = {code, duration: action.duration ?? 200};
         desired = code; pump(); notify(); return true;

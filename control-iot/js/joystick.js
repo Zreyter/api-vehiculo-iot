@@ -36,9 +36,19 @@ export class Joystick {
     this.position(x, y, radius);
     const code = direction(x, y, this.codes);
     if (code !== this.code) {
-      this.input.release(this.element.id);
-      this.code = code;
-      if (code) this.input.press(code, this.element.id);
+      const source = this.element.id;
+      if (this.code && code && this.input.replace) {
+        if (this.input.replace(code, source)) {
+          this.code = code;
+        } else {
+          this.input.release(source);
+          this.code = 0;
+        }
+      } else {
+        if (this.code) this.input.release(source);
+        this.code = code;
+        if (code) this.input.press(code, source);
+      }
     }
   }
 

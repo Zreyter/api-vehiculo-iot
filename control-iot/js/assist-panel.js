@@ -13,6 +13,7 @@ export class AssistPanel {
       detect: video => this.detector.detect(video),
       draw: hands => this.detector?.draw($('gesture-video'), hands),
       press: (code, source) => drive.press(code, source),
+      replace: (code, source) => drive.press(code, source, { replace: true }),
       release: source => drive.releaseInput(source),
       ended: message => { this.show(message); void drive.stop(); },
       status: message => {

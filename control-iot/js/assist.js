@@ -71,8 +71,8 @@ export class PalmGesture {
 
 /** Abre y libera la cámara. El modelo se inyecta como detect(video). */
 export class CameraGestureInput {
-  constructor({ video, detect, press, release, ended, status, draw = () => {} }) {
-    Object.assign(this, { video, detect, press, release, ended, status, draw });
+  constructor({ video, detect, press, release, replace, ended, status, draw = () => {} }) {
+    Object.assign(this, { video, detect, press, release, replace, ended, status, draw });
     this.gesture = new PalmGesture();
     this.generation = 0;
     this.code = 0;
@@ -153,6 +153,10 @@ export class CameraGestureInput {
 
   setMovement(code) {
     if (this.code === code) return;
+    if (this.code && code && this.replace?.(code, 'camera')) {
+      this.code = code;
+      return;
+    }
     if (this.code) this.release('camera');
     this.code = code && this.press(code, 'camera') ? code : 0;
   }

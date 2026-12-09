@@ -10,6 +10,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./css/bootstrap-grid.min.css">
   <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/control-model.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js"}}</script>
   <script src="./js/drive-controller.js" defer></script>
   <script type="module" src="./js/app.js"></script>
 </head>
@@ -167,6 +169,11 @@
             </div>
           </div>
           <div class="stick-legend"><span>↑ Avanza</span><span>← → Gira</span><span>↓ Retrocede</span></div>
+        </section>
+        <section class="control-model" aria-label="Gemelo digital de la excavadora">
+          <div id="control-model-viewport" class="control-model-viewport"></div>
+          <p id="control-model-status" role="status">Cargando la excavadora 3D…</p>
+          <button type="button" id="control-model-reset" aria-label="Centrar la vista de la excavadora" hidden>Centrar</button>
         </section>
         <section class="card stick-card">
           <div class="stick-label"><h2>Pala</h2><span>↑ ← ↓ →</span></div>

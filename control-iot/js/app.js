@@ -2,6 +2,7 @@ import { AccessForm, VehicleApi, vehicleId } from './api.js';
 import { Joystick, bucketDirections, vehicleDirections } from './joystick.js';
 import { PracticeControl } from './practice-control.js';
 import { AssistPanel } from './assist-panel.js';
+import { TwinMotion } from './twin-motion.js';
 
 const $ = id => document.getElementById(id);
 const { actions, resolveCommands, createController, gamepadInputs } = globalThis.VehicleDrive;
@@ -14,7 +15,10 @@ class DrivePage {
   constructor() {
     this.api = new VehicleApi();
     this.practice = new PracticeControl(this.api, $('receipt'), vehicleId);
+    this.modelMotion = new TwinMotion();
+    this.modelRequest = 0;
     $('operation-mode').onchange = () => {
+      this.stopModel();
       this.practice.enabled = $('operation-mode').value === 'rest';
       this.practice.clear();
       this.show('');
@@ -51,6 +55,12 @@ class DrivePage {
       };
     });
     this.api.addEventListener('vehicle', ({ detail }) => {
+      if (detail.tipo === 'demo_movimiento' && detail.id_vehiculo === vehicleId && this.execution) {
+        const current = this.practice.enabled
+          ? detail.modo_demo === 'registro' && this.practice.isCurrentDemo(detail)
+          : detail.id_ejecucion === this.execution;
+        if (current) this.modelMotion.command(Number(detail.codigo), detail.duracion_ms ?? 500);
+      }
       if (!['demo_finalizada', 'demo_cancelada', 'error'].includes(detail.tipo)) return;
       if (this.practice.enabled) {
         if (detail.modo_demo !== 'registro' || detail.id_vehiculo !== vehicleId) return;
@@ -62,6 +72,7 @@ class DrivePage {
       }
     });
     this.api.addEventListener('disconnect', () => {
+      this.stopModel();
       this.revision++;
       this.practice.clear();
       this.cameraOrder = null;
@@ -101,11 +112,42 @@ class DrivePage {
     }
     this.render();
     void this.refreshDevice();
+    if (!this.modelLoading) this.modelLoading = this.loadModel();
+  }
+
+  async loadModel() {
+    const status = $('control-model-status');
+    const reset = $('control-model-reset');
+    try {
+      const { TwinViewer } = await import('./twin-viewer.js');
+      if (this.pageClosed) return;
+      const viewer = this.modelViewer = new TwinViewer($('control-model-viewport'), this.modelMotion, undefined, { followVehicle: true });
+      reset.onclick = () => viewer.view('perspective');
+      viewer.onRendered = () => {
+        status.textContent = 'Pose estimada';
+        reset.hidden = false;
+        viewer.onRendered = null;
+      };
+      viewer.onContextLost = () => {
+        this.stopModel();
+        status.textContent = 'Vista 3D pausada. Recarga Control para recuperarla.';
+      };
+    } catch {
+      status.textContent = 'No se pudo cargar la vista 3D. Los mandos siguen disponibles.';
+      this.modelLoading = null;
+    }
+  }
+
+  stopModel() {
+    this.modelRequest++;
+    this.modelHeldCode = 0;
+    this.modelMotion.stop();
   }
 
   show(message) { $('notice').textContent = message || ''; }
 
   finishDemo(detail) {
+    this.stopModel();
     this.execution = null;
     this.practice.execution = null;
     if (detail.mensaje) this.show(detail.mensaje);
@@ -229,7 +271,19 @@ class DrivePage {
   async send(code, options, camera = false) {
     if (!this.api.socket || (code !== 0 && options.stillWanted?.() === false)) return cancelledOrder;
     const revision = this.revision;
-    if (this.practice.enabled) return this.practice.move(code, options);
+    this.stopModel();
+    const viewRequest = this.modelRequest;
+    const updateModel = result => {
+      if (viewRequest !== this.modelRequest || revision !== this.revision || !code || result.cancelado ||
+          options.stillWanted?.() === false) return;
+      const animated = this.modelMotion.command(code, options.duration ?? 800);
+      this.modelHeldCode = animated && options.duration === undefined && result.sesion_activa === true ? code : 0;
+    };
+    if (this.practice.enabled) {
+      const result = await this.practice.move(code, options);
+      updateModel(result);
+      return result;
+    }
     const action = actions.find(item => item.code === code);
     const data = { codigo: action.wireCode ?? code, intencion: ++this.intent };
     if (data.codigo === bucketDirections.right && options.duration === undefined) data.mantener = true;
@@ -238,6 +292,7 @@ class DrivePage {
     const result = await this.api.call('entrada', data);
     if (revision !== this.revision || data.intencion !== this.intent || result.cancelado) return result;
     this.lease = result.sesion_activa === true;
+    if (!result.registro_ocupado && (result.recibida || result.orden_enviada || result.salidas_confirmadas)) updateModel(result);
     this.cameraOrder = code && this.assist.camera.stream ? result : null;
     if (this.assist.camera.stream) this.assist.renderCameraMovement();
     if (result.orden_enviada) this.show(code === 0 ? 'Parada enviada por WebSocket' : 'Orden enviada por WebSocket');
@@ -246,6 +301,7 @@ class DrivePage {
   }
 
   stop() {
+    this.stopModel();
     this.revision++;
     if (this.stopping) return this.stopping;
     this.assist.cancel();
@@ -316,6 +372,9 @@ class DrivePage {
       const result = await this.api.call(execution ? 'demo_latido' : 'latido', {}, heartbeatTimeout);
       if (!execution && result.sesion_activa === false && revision === this.revision && intent === this.intent) {
         this.lease = false;
+        this.stopModel();
+      } else if (!execution && revision === this.revision && intent === this.intent && this.modelHeldCode) {
+        this.modelMotion.command(this.modelHeldCode, 800);
       }
     }
     catch (error) {
@@ -386,7 +445,12 @@ class DrivePage {
       }
       if (this.controller.snapshot().armed || this.execution || this.startingDemo || this.assist.running || this.assist.listener) void this.stop();
     });
-    window.addEventListener('pagehide', () => { this.assist.cancel(); this.api.close(); });
+    window.addEventListener('pagehide', () => {
+      this.pageClosed = true;
+      this.modelViewer?.dispose();
+      this.assist.cancel();
+      this.api.close();
+    });
     const poll = () => {
       const pad = Array.from(navigator.getGamepads?.() || []).find(p => p?.mapping === 'standard');
       const next = pad ? gamepadInputs(pad, .25, this.padInputs) : new Set();

@@ -1,0 +1,88 @@
+# Práctica 5.4 · Gemelo digital de la excavadora
+
+## Estado
+
+Prototipo en la rama `practica-5-4-gemelo-digital`, basado en `main` del 8 de diciembre de 2026 (`31449c9`). El propietario confirmó un **largo total aproximado de 20 cm**. Las dimensiones de las piezas se definen en el código; no se pide llenar un formulario de medidas ni se modifica el esquema de RDS.
+
+Solo el largo procede del propietario. Las demás proporciones, colores, límites y velocidades son supuestos de desarrollo pendientes de fotografías. El modelo todavía no se presenta como una reproducción fiel de la unidad física. Tampoco se afirma un error dimensional menor al 5 %, una velocidad calibrada o una posición física medida.
+
+## Uso local
+
+En una copia completa del repositorio, con Node.js y Python instalados:
+
+```powershell
+node control-iot/build.mjs
+python -m http.server 8765 --bind 127.0.0.1 --directory control-iot/dist
+```
+
+Abre `http://127.0.0.1:8765/gemelo.html`. Para compilar contra AWS, define `IOT_API_URL` con el origen HTTPS vigente y conserva `IOT_COMERCIAL_HABILITADO` e `IOT_VEHICLE_ID` del despliegue existente. La página también se incorpora a la compilación de Vercel y de Pages.
+
+El arranque predeterminado es **DEMO**, sin peticiones a la API ni órdenes al ESP8266. Three.js r182 y OrbitControls se distribuyen localmente con su licencia MIT. El visor no necesita un CDN. Cámara y reconocimiento de voz sí pueden requerir conexión y permisos del navegador; MediaPipe conserva el proveedor fijado del control existente.
+
+Desde **Mis vehículos**, cada unidad incluye un enlace **Gemelo 3D** con `?unidad=ID`. Las páginas existentes mantienen sus controles y añaden acceso al visor.
+
+## Controles
+
+Selecciona una sola fuente y pulsa **Activar control**. Cambiar fuente, modalidad, pestaña o ventana detiene y desarma el control. No se rearma después de reconectar.
+
+| Fuente | Uso |
+| --- | --- |
+| Manual | Joysticks, W/A/S/D y flechas. Mando estándar: stick izquierdo para vehículo, derecho para pala y botón de vista para STOP. |
+| Gestos | Centra una mano. Palma abierta para vehículo, índice para pala. Mano ambigua, ausente o video congelado liberan la entrada. |
+| Giroscopio | La primera lectura define la posición neutra. Inclina el teléfono para conducir. Si dejan de llegar lecturas se desarma. Requiere navegador compatible y permiso. |
+| Voz | «Kiwi, avanza», «Kiwi, retrocede», «Kiwi, gira a la izquierda/derecha», «Kiwi, pala izquierda/derecha», «Kiwi, agarra/suelta». Cada movimiento de 0.5 segundos requiere confirmación. «Kiwi, para» detiene directamente. Es una gramática local, no una llamada a un modelo IA. El control anterior conserva su integración IA. |
+
+STOP está siempre visible. Los deslizadores de plataforma, brazo, antebrazo y cucharón solo actúan sobre la simulación desarmada. Restablecer vista cambia la cámara; restablecer pose solo existe en DEMO. La demostración automática local se cancela con STOP y no inicia la demo integrada del juguete.
+
+## Modelo y cinemática
+
+La geometría original se construye con grupos Three.js equivalentes a una jerarquía glTF. Chasis, orugas, rodillos, plataforma, cabina, contrapeso, brazos, dientes y cucharón son independientes. Las ventanas y piezas metálicas usan materiales PBR. Tres pistones visuales se ajustan entre sus anclajes al mover las uniones.
+
+| Dato | Definición / procedencia |
+| --- | --- |
+| Largo total | 0.20 m en pose inicial; referencia aproximada proporcionada por el propietario. |
+| Otras dimensiones | Proporciones provisionales del código; no son medidas reales. |
+| Ejes | +X frente, +Y arriba, Z transversal; suelo Y=0. |
+| Plataforma | `turret_pivot`, eje Y. |
+| Brazo, antebrazo, cucharón | `boom_pivot`, `stick_pivot`, `bucket_pivot`, ejes Z locales. |
+| Jerarquía | `excavator → chassis → track_left/track_right/turret_pivot → boom_pivot → stick_pivot → bucket_pivot`. Cabina hija de plataforma. |
+| Avance | `v=(vR+vL)/2`, giro `(vR-vL)/separación`. Velocidades provisionales. |
+| Código 1 / 4 | Giro de plataforma/pala izquierda / derecha: asociación visual provisional. |
+| Código 2 / 3 | Avanzar / retroceder. |
+| Código 10 / 13 | Girar vehículo izquierda / derecha. |
+| Código 11 / 12 | Agarrar / soltar, representado provisionalmente con la articulación del cucharón. |
+| Otros códigos | Se conservan en el control existente; no se inventan órdenes para subir brazo o antebrazo. |
+
+Los pivotes están en los extremos locales de las piezas, no en su centro geométrico. Se integra con delta de tiempo, limitado a 50 ms. Cada movimiento tiene vencimiento local de hasta un segundo y se renueva con nuevas entradas/eventos. Una pausa del navegador no acumula desplazamiento. La altura del suelo, posibles colisiones y la correspondencia mecánica con el juguete requieren revisión visual y calibración.
+
+## REAL y evidencia
+
+REAL pide autorización en pantalla, identifica unidad y valida acceso con el catálogo HTTPS antes de abrir WSS de control y monitor. La ausencia de placa no impide recibir y representar eventos de la API. El visor cambia solo al recibir eventos WSS válidos, no por clic ni por una respuesta HTTP o `respuesta` del control.
+
+`orden_recibida` informa solicitud; `orden_sin_envio` informa procesamiento sin placa; `trama_dispositivo` informa comunicación con placa; `movimiento_individual` informa registro de estado/historial. Ninguno mide la pose mecánica. El estado inicial y el historial no reactivan movimientos. Se rechazan duplicados, eventos antiguos, futuros, fuera de orden, de otra unidad o sin un código permitido.
+
+El corte de cualquiera de los dos canales desarma y marca pose desconocida. Se requiere nueva conexión y activación. STOP detiene inmediatamente el visor y solicita liberación por WSS y por la ruta REST de parada global. Si no hay prueba de liberación, muestra **parada física sin confirmar**. Se preservan watchdog y permisos del servidor/firmware existente; no se han modificado ni desplegado.
+
+La latencia visible mide recepción WSS → siguiente render del navegador, no viaje completo, escritura RDS ni respuesta mecánica. API y RDS aparecen **Sin verificar** hasta consultar sus fuentes. RDS solo se considera disponible tras la respuesta vigente de `/salud`.
+
+## Verificación realizada
+
+```powershell
+node --test tests/test_twin.mjs tests/test_twin_geometry.mjs tests/test_twin_page.mjs tests/test_assist.mjs tests/test_joystick.mjs tests/test_practice_control.mjs
+node control-iot/build.mjs
+```
+
+Se comprobaron longitud de 0.20 m, jerarquía y permanencia de los pivotes, límites angulares, integración por tiempo, STOP, caducidad sin STOP, reconexión sin reproducción, filtrado de eventos y renovación por latido. También se ejecutaron las pruebas existentes de joystick, gestos, voz y práctica REST.
+
+La revisión visual no se completó: el navegador de revisión no alcanzó el servidor local y Edge de pruebas no pudo iniciar dentro del entorno restringido. No se han validado aún WebGL en navegador, FPS reales, diseño móvil, permisos de cámara/micrófono/giroscopio, comunicación con AWS real ni movimiento físico. Las pruebas automatizadas de lógica y geometría no sustituyen estas comprobaciones.
+
+## Pendientes para la entrega final
+
+1. Recibir fotografías de la propia grúa: frente, atrás, laterales y arriba; idealmente también a 45°. No se pide volver a capturar todas las medidas. El largo aproximado de 20 cm ya está definido.
+2. Adaptar silueta, color, tipo de rodadura, cucharón/pinza y articulaciones a esas referencias. Comparar seis vistas. Una reconstrucción por fotos y tamaño aproximado no garantiza precisión dimensional del 5 %.
+3. Probar el visor y los cuatro modos en móvil y escritorio; registrar FPS, latencia local y las limitaciones reales del dispositivo.
+4. Verificar contratos con Swagger/Postman y WSS externo contra la API vigente, incluida operación sin placa y pérdida de conexión.
+5. Calibrar velocidades y límites con pruebas físicas autorizadas y parada local. Documentar diferencias sin afirmar posición medida en ausencia de sensores.
+6. Publicar la versión validada en Pages y verificar sus rutas bajo el subdirectorio del repositorio. La entrega académica final será únicamente URLs de repositorio y Pages, más conclusiones; no Word/PDF/capturas.
+
+Referencias técnicas: [Three.js: instalación y dependencias](https://threejs.org/manual/pages/installation.html), [OrbitControls](https://threejs.org/docs/pages/OrbitControls.html). La dependencia local conserva su [licencia MIT](../control-iot/vendor/three/LICENSE).

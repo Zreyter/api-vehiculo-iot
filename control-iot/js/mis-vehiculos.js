@@ -22,7 +22,7 @@ function tarjeta(unidad) {
   title.textContent = unidad.nombre;
   model.textContent = unidad.modelo + ' · Unidad ' + unidad.id_vehiculo;
   card.append(title, model);
-  for (const [nombre, ruta] of [['Controlar', './'], ['Monitorear', './monitor.html']]) {
+  for (const [nombre, ruta] of [['Controlar', './'], ['Monitorear', './monitor.html'], ['Gemelo 3D', './gemelo.html']]) {
     const link = document.createElement('a');
     link.href = ruta + '?unidad=' + encodeURIComponent(unidad.id_vehiculo);
     link.textContent = nombre;

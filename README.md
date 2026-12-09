@@ -1,5 +1,11 @@
 # Excavadora IoT 2.0.5
 
+## Práctica 5.4 · Gemelo digital en desarrollo
+
+`gemelo.html` añade un modelo articulado con largo total aproximado de **20 cm**, definido en código, y DEMO local predeterminado. REAL utiliza el catálogo HTTPS y los canales WSS existentes, sin esperar que la placa esté conectada. El estado del visor es estimado. Consulta [uso, alcance, pruebas y pendientes](docs/GEMELO-DIGITAL.md) y [contratos utilizados](docs/CONTRATOS-GEMELO.md).
+
+La apariencia sigue siendo provisional: faltan fotografías de la excavadora del propietario para adaptar silueta, colores y piezas. Esta rama no representa una entrega final ni una validación física.
+
 ## Práctica 4.3 · Administración, Control y Monitoreo
 
 La práctica 4.3 integra Administración, Mis vehículos, demos privadas y catálogo de exhibición con el mando y el monitor. La API de AWS delimita el acceso por rol y por unidad. Consulta el [diagnóstico, migraciones, contratos y recuperación](docs/PRACTICA-4-3.md), el [contrato HTTP y WebSocket](docs/API-4-3.md) y la [matriz P01–P17](docs/MATRIZ-4-3.md).

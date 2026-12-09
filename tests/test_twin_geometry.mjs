@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { register } from 'node:module';
+register('./three-loader.mjs', import.meta.url);
+const { createExcavator } = await import('../control-iot/js/twin-model.js');
+const { Box3, Vector3 } = await import('../control-iot/vendor/three/three.module.min.js');
+const { TwinMotion } = await import('../control-iot/js/twin-motion.js');
+
+test('el largo neutro mide 0.20 m y la jerarquía conserva sus pivotes', () => {
+  const { root, nodes } = createExcavator();
+  const dimensions = new Box3().setFromObject(root).getSize(new Vector3());
+  assert.ok(Math.abs(dimensions.x - .2) < 1e-7);
+  for (const name of ['chassis','track_left','track_right','turret_pivot','boom_pivot','stick_pivot','bucket_pivot']) assert.equal(nodes[name].name, name);
+  assert.equal(nodes.boom_pivot.parent, nodes.turret_pivot);
+  assert.equal(nodes.stick_pivot.parent, nodes.boom_pivot);
+  assert.equal(nodes.bucket_pivot.parent, nodes.stick_pivot);
+});
+test('girar un padre no cambia las posiciones locales ni separa los hijos', () => {
+  const model = createExcavator(), motion = new TwinMotion();
+  const stick = model.nodes.stick_pivot.position.clone(), bucket = model.nodes.bucket_pivot.position.clone();
+  const before = model.nodes.bucket_pivot.getWorldPosition(new Vector3());
+  motion.setJoint('boom', 1.2); motion.setJoint('stick', -.5); motion.setJoint('turret', .8); model.update(motion.pose);
+  assert.ok(model.nodes.stick_pivot.position.equals(stick)); assert.ok(model.nodes.bucket_pivot.position.equals(bucket));
+  assert.ok(model.nodes.bucket_pivot.getWorldPosition(new Vector3()).distanceTo(before) > .01);
+  const bounds = new Box3().setFromObject(model.root);
+  assert.ok([bounds.min.x,bounds.max.x,bounds.min.y,bounds.max.y].every(Number.isFinite));
+  model.root.traverse(node => { if (node.name.startsWith('piston_')) assert.ok(node.scale.y > 0 && Number.isFinite(node.scale.y)); });
+});

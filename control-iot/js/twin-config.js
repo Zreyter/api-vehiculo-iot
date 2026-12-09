@@ -3,7 +3,7 @@ export const modelSpec = Object.freeze({
   length: .20, trackSeparation: .058, trackLength: .112, trackWidth: .018,
   boomLength: .075, stickLength: .052,
   reference: 'Largo total aproximado indicado por el propietario: 20 cm.',
-  fidelity: 'Adaptado a cuatro fotografías de la excavadora 970 del propietario. Proporciones estimadas; cinemática pendiente de calibración física.',
+  fidelity: 'Adaptado a seis fotografías de la excavadora 970 del propietario, incluidas vistas laterales. Proporciones estimadas; cinemática pendiente de calibración física.',
 });
 export const joints = Object.freeze({
   turret: { min: -Math.PI, max: Math.PI, initial: 0, speed: .8 },

@@ -2,9 +2,11 @@
 
 ## Estado
 
-Prototipo en la rama `practica-5-4-gemelo-digital`, basado en `main` del 8 de diciembre de 2026 (`31449c9`). El propietario confirmó un **largo total aproximado de 20 cm**. Las dimensiones de las piezas se definen en el código; no se pide llenar un formulario de medidas ni se modifica el esquema de RDS.
+Versión preparada para integrarse en la rama principal **`main`**, basada en su revisión del 8 de diciembre de 2026 (`31449c9`). El propietario confirmó un **largo total aproximado de 20 cm**. Las dimensiones de las piezas se definen en el código; no se pide llenar un formulario de medidas ni se modifica el esquema de RDS. La preparación local no implica que ya se haya subido o desplegado.
 
-El largo procede del propietario. El 9 de diciembre se recibieron cuatro fotografías de la propia excavadora: perspectivas de ambos lados, vista superior y trasera. Se adaptaron la carrocería naranja con parte trasera redondeada, cabina blanca adelantada con rejilla gris y baliza, cubierta de motor y barandillas grises, orugas oscuras con cubiertas laterales, brazos de dos placas, cucharón metálico cóncavo con seis dientes y rótulos 970/TOP, TRUCK y EXCAVATOR. Los textos se forman con geometría vectorial compacta, sin fuentes ni texturas externas. Las fotos no se publican en el repositorio.
+El largo procede del propietario. El 9 de diciembre se recibieron seis fotografías de la propia excavadora: perspectivas de ambos lados, vista superior, trasera y dos perfiles adicionales. Se adaptaron la carrocería naranja con parte trasera redondeada, cabina blanca adelantada con rejilla gris y baliza, cubierta de motor y barandillas grises, orugas oscuras con cubiertas laterales, brazos de dos placas, cucharón metálico cóncavo con seis dientes y rótulos 970/TOP, TRUCK y EXCAVATOR. Los textos se forman con geometría vectorial compacta, sin fuentes ni texturas externas. Las fotos no se publican en el repositorio.
+
+Los dos perfiles permiten añadir bordes y paneles en relieve a las orugas, aros y tornillos de sus ruedas extremas, tacos de goma con resalte, franjas grises laterales, rejilla de rombos y ranuras de ventilación diferenciadas por lado, ventanilla trasera curva, bisagras y escalón de cabina. El cucharón añade nervaduras y placas laterales, pernos y dos bielas rígidas. La unión de estas bielas se calcula con una intersección de circunferencias para conservar longitudes y pasadores durante el giro visual. Sus dimensiones son estimadas, no una identificación exacta de la transmisión real.
 
 Las proporciones se estiman a partir de las fotografías. Límites y velocidades todavía son supuestos de desarrollo pendientes de calibración. No se afirma un error dimensional menor al 5 %, una velocidad calibrada o una posición física medida. Las piezas ocultas y la mecánica interna se simplifican.
 
@@ -23,6 +25,16 @@ El arranque predeterminado es **DEMO**, sin peticiones a la API ni órdenes al E
 
 Desde **Mis vehículos**, cada unidad incluye un enlace **Gemelo 3D** con `?unidad=ID`. Las páginas existentes mantienen sus controles y añaden acceso al visor.
 
+## Subida a la rama principal
+
+El destino de estos cambios es **`main`** en `https://github.com/Zreyter/api-vehiculo-iot.git`. Con la revisión ya confirmada en la rama local `main`, la subida es:
+
+```powershell
+git push origin main
+```
+
+El comando usa una actualización normal: si el servidor tiene cambios nuevos que no estén integrados, Git rechazará la subida. En ese caso hay que obtener e integrar `origin/main` antes de volver a subir. Esta guía no utiliza `--force`. El push y la compilación de Vercel no actualizan por sí mismos EC2 ni el firmware; el gemelo conserva sus contratos actuales.
+
 ## Controles
 
 Selecciona una sola fuente y pulsa **Activar control**. Cambiar fuente, modalidad, pestaña o ventana detiene y desarma el control. No se rearma después de reconectar.
@@ -38,12 +50,12 @@ STOP está siempre visible. Los deslizadores de plataforma, brazo, antebrazo y c
 
 ## Modelo y cinemática
 
-La geometría original se construye con grupos Three.js equivalentes a una jerarquía glTF. Chasis, orugas, rodillos, plataforma, cabina, contrapeso, brazos, dientes y cucharón son independientes. Las ventanas y piezas metálicas usan materiales PBR. Tres pistones visuales se ajustan entre sus anclajes al mover las uniones.
+La geometría original se construye con grupos Three.js equivalentes a una jerarquía glTF. Chasis, orugas, rodillos, plataforma, cabina, contrapeso, brazos, dientes y cucharón son independientes. Las ventanas y piezas metálicas usan materiales PBR. Tres pistones visuales se ajustan entre sus anclajes al mover las uniones. `bucket_bellcrank` y `bucket_link` son hijos del antebrazo; su extremo coincide con `bucket_link_eye`, hijo del cucharón. Los pequeños relieves se agrupan por material y los eslabones comparten geometría para reducir el coste de los detalles.
 
 | Dato | Definición / procedencia |
 | --- | --- |
 | Largo total | 0.20 m en pose inicial; referencia aproximada proporcionada por el propietario. |
-| Otras dimensiones | Proporciones estimadas de las cuatro fotos; no son medidas reales. |
+| Otras dimensiones | Proporciones estimadas de las seis fotos; no son medidas reales. |
 | Ejes | +X frente, +Y arriba, Z transversal; suelo Y=0. |
 | Plataforma | `turret_pivot`, eje Y. |
 | Brazo, antebrazo, cucharón | `boom_pivot`, `stick_pivot`, `bucket_pivot`, ejes Z locales. |
@@ -80,7 +92,7 @@ La revisión visual no se completó: el navegador de revisión no alcanzó el se
 
 ## Pendientes para la entrega final
 
-1. Referencias recibidas: las cuatro fotos ya permitieron adaptar la apariencia. No se pide capturar todas las medidas. El largo aproximado de 20 cm ya está definido.
+1. Referencias recibidas: las seis fotos ya permitieron adaptar la apariencia y los relieves laterales. No se pide capturar todas las medidas. El largo aproximado de 20 cm ya está definido.
 2. Revisar la adaptación con el propietario y comparar vistas del visor con las fotografías, especialmente partes ocultas y posiciones de pasadores. Una reconstrucción por fotos y tamaño aproximado no garantiza precisión dimensional del 5 %.
 3. Probar el visor y los cuatro modos en móvil y escritorio; registrar FPS, latencia local y las limitaciones reales del dispositivo.
 4. Verificar contratos con Swagger/Postman y WSS externo contra la API vigente, incluida operación sin placa y pérdida de conexión.

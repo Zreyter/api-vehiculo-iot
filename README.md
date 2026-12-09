@@ -4,7 +4,7 @@
 
 `gemelo.html` añade un modelo articulado con largo total aproximado de **20 cm**, definido en código, y DEMO local predeterminado. REAL utiliza el catálogo HTTPS y los canales WSS existentes, sin esperar que la placa esté conectada. El estado del visor es estimado. Consulta [uso, alcance, pruebas y pendientes](docs/GEMELO-DIGITAL.md) y [contratos utilizados](docs/CONTRATOS-GEMELO.md).
 
-La apariencia se adaptó a cuatro fotografías de la unidad 970 del propietario: carrocería naranja, cabina blanca con rejilla gris, cucharón metálico, barandillas y marcas visibles. Las proporciones siguen siendo estimadas y la cinemática requiere calibración; esta rama todavía no representa una validación física.
+La versión preparada para `main` se adaptó a seis fotografías de la unidad 970: carrocería naranja, cabina blanca con rejilla gris, relieves de orugas, franjas y ventilaciones laterales, cucharón metálico con nervaduras y bielas articuladas, barandillas y marcas visibles. Las proporciones siguen siendo estimadas y la cinemática requiere calibración física.
 
 ## Práctica 4.3 · Administración, Control y Monitoreo
 

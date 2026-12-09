@@ -1,7 +1,7 @@
 name: Verificar gemelo digital
 on:
   push:
-    branches: [practica-5-4-gemelo-digital]
+    branches: [main, practica-5-4-gemelo-digital]
   pull_request:
     paths:
       - 'control-iot/**'

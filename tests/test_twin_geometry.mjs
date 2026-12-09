@@ -19,11 +19,26 @@ test('el largo neutro mide 0.20 m y la jerarquía conserva sus pivotes', () => {
 
 test('la adaptación conserva cabina protegida, seis dientes y marcas de la unidad 970', () => {
   const { root, nodes } = createExcavator();
-  assert.equal(root.userData.reference, 'owner-970-four-photos');
+  assert.equal(root.userData.reference, 'owner-970-six-photos');
   assert.equal(nodes.bucket_teeth.children.length, 6);
   assert.equal(nodes.cabin_cage.parent, nodes.cabin);
   for (const name of ['orange_housing','white_cabin','bucket_shell','rear_970','rear_excavator','roof_beacon']) {
     assert.ok(root.getObjectByName(name), name);
+  }
+});
+
+test('las dos bielas conservan longitud y unión al cucharón en todo su recorrido visual', () => {
+  const model=createExcavator(),motion=new TwinMotion();
+  const {rockerLength,linkLength}=model.root.userData.linkage;
+  for (const angle of [-.55,-.3,0,.25,.5,.75,1]) {
+    motion.setJoint('bucket',angle);model.update(motion.pose);model.root.updateMatrixWorld(true);
+    const rockerEnd=model.nodes.bucket_bellcrank.localToWorld(new Vector3(rockerLength,0,0));
+    const linkStart=model.nodes.bucket_link.getWorldPosition(new Vector3());
+    const linkEnd=model.nodes.bucket_link.localToWorld(new Vector3(linkLength,0,0));
+    const eye=model.nodes.bucket_link_eye.getWorldPosition(new Vector3());
+    assert.ok(rockerEnd.distanceTo(linkStart)<1e-8,'El pasador entre bielas no debe separarse');
+    assert.ok(linkEnd.distanceTo(eye)<1e-8,'La biela debe terminar en el ojo del cucharón');
+    assert.ok(Math.abs(linkEnd.distanceTo(linkStart)-linkLength*model.scale)<1e-8);
   }
 });
 test('girar un padre no cambia las posiciones locales ni separa los hijos', () => {

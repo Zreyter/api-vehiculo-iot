@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { joints, modelSpec } from './twin-config.js';
 
-/** Modelo procedural de la unidad 970, adaptado a las cuatro fotos del propietario.
+/** Modelo procedural de la unidad 970, adaptado a seis fotos del propietario.
  * Las proporciones se estiman a partir de las vistas; no son mediciones físicas. */
 export function createExcavator() {
   const root = new THREE.Group(); root.name = 'excavator';
-  root.userData = { lengthMeters: modelSpec.length, fidelity: modelSpec.fidelity, units: 'meters', reference: 'owner-970-four-photos',
-    observedFeatures: ['orange_body', 'white_cabin', 'gray_cabin_cage', 'silver_bucket', 'six_teeth', '970_markings', 'gray_track_guards'] };
+  root.userData = { lengthMeters: modelSpec.length, fidelity: modelSpec.fidelity, units: 'meters', reference: 'owner-970-six-photos',
+    observedFeatures: ['orange_body', 'white_cabin', 'gray_cabin_cage', 'silver_bucket', 'six_teeth', '970_markings', 'gray_track_guards',
+      'side_gray_stripes', 'molded_track_panels', 'bucket_ribs', 'bucket_four_bar_linkage', 'side_grille', 'door_hinges'] };
   const nodes = {}, rollers = [], treads = [], pistons = [];
   const material = (color, roughness = .55, metalness = .15) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const paint = material(0xed961c, .42, .16), white = material(0xe8e7de, .50, .12);
   const dark = material(0x252d2d, .72, .18), steel = material(0xaab0ad, .30, .82);
+  const trackMetal = material(0x929b96, .40, .65), ribMetal = material(0x929a96, .50, .68);
   const guard = material(0x747d79, .48, .48), rubber = material(0x353b39, .90, .03);
   const glass = material(0x172225, .22, .28), red = material(0xa92724, .35, .12);
   const ink = material(0x302a22, .8, 0);
@@ -24,6 +26,25 @@ export function createExcavator() {
   }
   function box(parent, w, h, d, mat, x = 0, y = 0, z = 0, name) {
     return mesh(parent, new THREE.BoxGeometry(w, h, d), mat, x, y, z, name);
+  }
+  function detailBoxes(parent, parts, mat, name) {
+    const positions = [], normals = [];
+    for (const [w,h,d,x,y,z,angle=0] of parts) {
+      const g = new THREE.BoxGeometry(w,h,d).toNonIndexed();
+      g.rotateZ(angle); g.translate(x,y,z);
+      positions.push(...g.attributes.position.array); normals.push(...g.attributes.normal.array); g.dispose();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+    return mesh(parent,g,mat,0,0,0,name);
+  }
+  function stripe(parent, points, z, name) {
+    const parts = points.slice(1).map((p,i)=>{
+      const a=points[i],dx=p[0]-a[0],dy=p[1]-a[1];
+      return [Math.hypot(dx,dy),.0013,.0004,(p[0]+a[0])/2,(p[1]+a[1])/2,z,Math.atan2(dy,dx)];
+    });
+    return detailBoxes(parent,parts,guard,name);
   }
   function rod(parent, a, b, radius = .001, mat = guard) {
     const v = new THREE.Vector3(...a), end = new THREE.Vector3(...b), diff = end.sub(v);
@@ -67,6 +88,10 @@ export function createExcavator() {
   // Puentes delantero/trasero con la abertura central visible entre las orugas.
   for (const x of [-.037, .037]) box(chassis, .012, .008, .059, guard, x, .020, 0);
   const a = .040, r = .014, perimeter = 4 * a + 2 * Math.PI * r;
+  // Relieve y base de cada eslabón en una sola geometría compartida.
+  const treadGeometry = detailBoxes(new THREE.Group(),[
+    [.0051,.003,.019,0,0,0], [.0038,.0009,.014,0,.0018,0],
+  ],rubber,'tread_template').geometry;
   function trackPoint(t) {
     let s = ((t % 1 + 1) % 1) * perimeter;
     if (s < 2 * a) return { x: -a + s, y: r, angle: 0 };
@@ -78,7 +103,7 @@ export function createExcavator() {
     return { x: -a + Math.cos(q) * r, y: Math.sin(q) * r, angle: q - Math.PI / 2 };
   }
   for (const [side, sign] of [['left', 1], ['right', -1]]) {
-    const track = group('track_' + side, chassis, 0, .016, sign * modelSpec.trackSeparation / 2);
+    const track = group('track_' + side, chassis, 0, .0167, sign * modelSpec.trackSeparation / 2);
     box(track, .082, .021, .015, rubber);
     for (let i = 0; i < 5; i++) {
       const wheel = pin(track, -.038 + i * .019, 0, 0, i === 0 || i === 4 ? .0118 : .009, .016, guard);
@@ -87,15 +112,28 @@ export function createExcavator() {
     const cover = new THREE.Shape(); cover.moveTo(-a, -.010);
     cover.lineTo(a, -.010); cover.absarc(a, 0, .010, -Math.PI / 2, Math.PI / 2, false);
     cover.lineTo(-a, .010); cover.absarc(-a, 0, .010, Math.PI / 2, Math.PI * 1.5, false); cover.closePath();
-    extrude(track, cover, .0012, guard, sign > 0 ? .009 : -.0102, false, 'track_guard_' + side);
+    extrude(track, cover, .0012, trackMetal, sign > 0 ? .009 : -.0102, false, 'track_guard_' + side);
     const faceZ = sign * .0103;
+    const emboss = [], recess = [];
     for (let i = 0; i < 4; i++) {
-      box(track, .010, .010, .0005, dark, -.023 + i * .015, 0, faceZ);
-      box(track, .007, .009, .0007, guard, -.023 + i * .015, 0, faceZ + sign * .0003);
+      const x=-.024+i*.016;
+      recess.push([.009,.006,.0005,x,.001,faceZ+sign*.0004]);
+      emboss.push([.0105,.0010,.0010,x,-.003,faceZ+sign*.0008],[.0105,.0010,.0010,x,.005,faceZ+sign*.0008],
+        [.0010,.0075,.0010,x-.0047,.001,faceZ+sign*.0008],[.0010,.0075,.0010,x+.0047,.001,faceZ+sign*.0008],
+        [.0060,.0035,.0010,x,.001,faceZ+sign*.0008],
+        [.0010,.007,.0008,x-.0065,-.0045,faceZ+sign*.0006]);
     }
-    pin(track, -.039, 0, faceZ, .006, .0015, steel); pin(track, -.039, 0, faceZ + sign * .001, .0028, .0015, dark);
+    detailBoxes(track,recess,guard,'track_panel_recesses_'+side);
+    detailBoxes(track,emboss,trackMetal,'track_panel_relief_'+side);
+    detailBoxes(track,[[.080,.0009,.0006,0,.009,faceZ+sign*.0007], [.080,.0009,.0006,0,-.009,faceZ+sign*.0007]],steel,'track_rim_'+side);
+    for (const x of [-.039,.039]) {
+      pin(track,x,0,faceZ+sign*.0007,.0085,.0014,trackMetal);
+      const ring=mesh(track,new THREE.TorusGeometry(.0068,.00065,5,20),steel,x,0,faceZ+sign*.0015,'idler_ring');
+      pin(track,x,0,faceZ+sign*.002,.0022,.0015,steel);
+      box(track,.0023,.0005,.0002,dark,x,0,faceZ+sign*.0029,'idler_screw_slot');
+    }
     const blocks = [];
-    for (let i = 0; i < 42; i++) blocks.push(box(track, .0051, .003, .019, rubber));
+    for (let i = 0; i < 42; i++) blocks.push(mesh(track,treadGeometry,rubber,0,0,0,'track_link_'+i));
     treads.push({ side, blocks });
   }
   const swivel = pin(chassis, -.010, .034, 0, .018, .009, guard); swivel.rotation.x = 0;
@@ -109,8 +147,15 @@ export function createExcavator() {
   housing.position.y = .031; housing.rotation.x = Math.PI / 2;
   box(turret,.092,.005,.066,paint,-.014,.004,0,'platform_deck');
   for (const sign of [-1, 1]) {
-    box(turret, .079, .0012, .0005, guard, -.014, .014, sign * .035);
-    label(turret,'970',.018,.0055,-.014,.008,sign*.0355,ink,sign>0?0:Math.PI,'side_970_' + sign);
+    const front=sign>0?-.004:.027;
+    stripe(turret,[[front,.027],[-.054,.027],[-.060,.024],[-.061,.009],[-.055,.005],[front,.005]],sign*.0351,'gray_side_stripe_'+sign);
+    label(turret,'970',.023,.007,-.018,.017,sign*.0357,ink,sign>0?0:Math.PI,'side_970_' + sign);
+    label(turret,'TOP',.008,.0024,-.012,.011,sign*.0358,ink,sign>0?0:Math.PI,'side_top_'+sign);
+    // Pernos de carenado y pequeña señal triangular de las vistas laterales.
+    for (const x of [-.054,-.004]) pin(turret,x,.008,sign*.0355,.0008,.0012,steel);
+    const warning=new THREE.Shape(); warning.moveTo(0,.0018);warning.lineTo(-.0018,-.0014);warning.lineTo(.0018,-.0014);warning.closePath();
+    const warningMesh=extrude(turret,warning,.0002,guard,sign*.0355,false,'warning_triangle_'+sign);
+    warningMesh.position.x=-.034;warningMesh.position.y=.017;
     // Las barandillas grises rodean el compartimiento de motor.
     for (const x of [-.053,-.027,-.005]) rod(turret,[x,.031,sign*.029],[x,.037,sign*.029],.0009);
     rod(turret,[-.053,.037,sign*.029],[-.005,.037,sign*.029],.001);
@@ -122,9 +167,20 @@ export function createExcavator() {
   box(engine,.0007,.0004,.043,steel,0,.0066,0);
   for (const z of [-.014,.014]) for (const x of [-.015,.015]) box(engine,.003,.0008,.0015,steel,x,.0066,z);
   rod(turret,[-.053,.030,-.018],[-.053,.043,-.018],.0017,guard);
-  // Rejilla lateral metálica y ventilaciones moldeadas del compartimiento.
-  for (let i=0;i<6;i++) box(turret,.018,.0008,.0007,guard,-.041,.009+i*.0029,-.0354);
-  for (let i=0;i<6;i++) box(turret,.0007,.015,.0008,steel,-.049+i*.003,.016,-.0356);
+  // Rejilla de rombos a un lado y ranuras oscuras al otro, como en las fotos.
+  box(turret,.017,.011,.0006,dark,-.044,.018,-.0356,'side_grille_backing');
+  const grille=[];
+  for(let i=-4;i<=4;i++) {
+    const x=-.044+i*.0017;
+    grille.push([.0085,.00045,.00035,x,.018,-.0361,Math.PI/3], [.0085,.00045,.00035,x,.018,-.0362,-Math.PI/3]);
+  }
+  detailBoxes(turret,grille,steel,'side_grille_mesh');
+  const vents=[];
+  for(let i=0;i<6;i++) vents.push([.0012,.007,.0005,-.050+i*.0023,.018,.0357,-.20]);
+  detailBoxes(turret,vents,dark,'side_cooling_slots');
+  const molded=[];
+  for(let i=0;i<4;i++)molded.push([.010,.0008,.0008,-.024,.013+i*.0022,-.0358]);
+  detailBoxes(turret,molded,paint,'molded_engine_vents');
   for (const sign of [-1,1]) {
     const rearLight=box(turret,.0012,.009,.006,red,-.063,.016,sign*.026,'rear_light_' + sign);
     rearLight.rotation.x=sign*.3;
@@ -138,12 +194,15 @@ export function createExcavator() {
   box(cabin,.027,.028,.022,white,0,0,0,'white_cabin');
   box(cabin,.0005,.020,.017,glass,.0138,.001,0,'windshield');
   for (const sign of [-1,1]) {
-    box(cabin,.020,.019,.0005,glass,-.001,.001,sign*.0114,'side_window');
-    box(cabin,.002,.022,.0008,white,.003,.001,sign*.0118);
-    box(cabin,.003,.017,.0008,white,-.011,.002,sign*.0118);
+    box(cabin,.013,.016,.0005,glass,.0035,.004,sign*.0114,'side_window');
+    const quarter=new THREE.Shape();quarter.moveTo(-.011,-.001);quarter.lineTo(-.011,.008);quarter.quadraticCurveTo(-.011,.012,-.007,.012);
+    quarter.lineTo(-.0045,.012);quarter.lineTo(-.0045,.004);quarter.quadraticCurveTo(-.005,-.0005,-.011,-.001);quarter.closePath();
+    extrude(cabin,quarter,.0004,glass,sign*.0115,false,'rear_quarter_window_'+sign);
+    detailBoxes(cabin,[[.002,.022,.0008,-.003,.001,sign*.0119], [.004,.0014,.0008,.005,-.006,sign*.0121],
+      [.0015,.0025,.001,-.0115,.009,sign*.0121],[.0015,.0025,.001,-.0115,-.009,sign*.0121]],guard,'door_hardware_'+sign);
   }
   box(cabin,.028,.004,.023,white,0,-.013,0);
-  box(cabin,.002,.0015,.005,guard,.0145,-.010,0,'door_handle');
+  box(cabin,.023,.0017,.005,guard,0,-.0165,.014,'cabin_step');
   // Estructura protectora gris, con huecos, sobre techo y parabrisas.
   box(cabin,.032,.001,.027,dark,0,.015,0);
   const cage=group('cabin_cage',cabin);
@@ -170,8 +229,11 @@ export function createExcavator() {
     screw(parent,0,0,.024,main?.003:.0027);
   }
   armPlates(boom,modelSpec.boomLength,true,'boom_cheek');
-  for (const sign of [-1,1]) label(boom,'TRUCK',.027,.005,.041,.0005,sign*.0102,ink,sign>0?0:Math.PI,'boom_truck_' + sign);
-  box(boom,.004,.009,.005,guard,.039,.0005,.012,'boom_side_bracket');
+  for (const sign of [-1,1]) {
+    label(boom,'TRUCK',.030,.0057,.040,.0005,sign*.0102,ink,sign>0?0:Math.PI,'boom_truck_' + sign);
+    label(boom,'T',.0048,.006,.026,.0005,sign*.0106,red,sign>0?0:Math.PI,'boom_red_mark_'+sign);
+  }
+  box(boom,.004,.006,.003,guard,.046,-.004,-.011,'boom_side_bracket');
   const stick = group('stick_pivot',boom,modelSpec.boomLength,0,0);
   armPlates(stick,modelSpec.stickLength,false,'stick_cheek');
   const bucket = group('bucket_pivot',stick,modelSpec.stickLength,0,0);
@@ -181,6 +243,17 @@ export function createExcavator() {
   sideShape.lineTo(.018,.004); sideShape.bezierCurveTo(.038,.002,.042,-.027,.005,-.036);
   sideShape.lineTo(-.005,-.036); sideShape.closePath();
   for (const sign of [-1,1]) extrude(bucket,sideShape,.0012,steel,sign>0?.016:-.0172,false,'bucket_side_' + sign);
+  for (const sign of [-1,1]) {
+    const ribs=group('bucket_ribs_'+sign,bucket);
+    for (const offset of [0,.005]) {
+      const curve=new THREE.CubicBezierCurve3(new THREE.Vector3(.002,-.031+offset,sign*.0178),new THREE.Vector3(.020,-.033+offset,sign*.0178),
+        new THREE.Vector3(.034,-.022+offset,sign*.0178),new THREE.Vector3(.026,-.007+offset,sign*.0178));
+      mesh(ribs,new THREE.TubeGeometry(curve,12,.00055,5,false),ribMetal,0,0,0,'embossed_bucket_rib');
+    }
+    const plate=new THREE.Shape();plate.moveTo(.004,-.004);plate.lineTo(.023,-.010);plate.lineTo(.018,-.024);plate.lineTo(.003,-.019);plate.closePath();
+    extrude(ribs,plate,.00035,ribMetal,sign*.0182,false,'bucket_reinforcement');
+    for (const [x,y] of [[.003,-.003],[.021,-.011],[.011,-.026]]) pin(ribs,x,y,sign*.0188,.0011,.0009,steel);
+  }
   const curve=new THREE.CubicBezierCurve3(new THREE.Vector3(.017,.003,0),new THREE.Vector3(.039,.002,0),new THREE.Vector3(.041,-.026,0),new THREE.Vector3(-.005,-.036,0));
   const shellPositions=[];
   for (let i=0;i<16;i++) {
@@ -194,10 +267,25 @@ export function createExcavator() {
   const teeth=group('bucket_teeth',bucket);
   const toothShape=new THREE.Shape(); toothShape.moveTo(-.005,-.035); toothShape.lineTo(-.012,-.039); toothShape.lineTo(-.008,-.032); toothShape.closePath();
   for (let i=0;i<6;i++) extrude(teeth,toothShape,.0025,steel,-.015+i*.0055,false,'tooth_'+i);
-  for (const sign of [-1,1]) {
-    rod(bucket,[0,.003,sign*.014],[.010,.008,sign*.014],.0017,dark);
-    pin(bucket,.010,.008,sign*.014,.0024,.003,steel);
+  // Cuadrilátero articulado visual: dos bielas rígidas y cuatro pasadores.
+  // Se resuelve la intersección de circunferencias en el plano local del brazo.
+  const linkageA=new THREE.Vector2(modelSpec.stickLength-.014,.009);
+  const bucketEye=new THREE.Vector2(-.001,.009), rockerLength=.011, linkLength=.014;
+  const bellcrank=group('bucket_bellcrank',stick,linkageA.x,linkageA.y,0);
+  const coupler=group('bucket_link',stick);
+  const linkEye=group('bucket_link_eye',bucket,bucketEye.x,bucketEye.y,0);
+  const lugShape=new THREE.Shape();lugShape.moveTo(-.005,-.006);lugShape.lineTo(.006,-.004);lugShape.lineTo(.004,.010);
+  lugShape.quadraticCurveTo(-.001,.015,-.006,.010);lugShape.closePath();
+  for(const sign of [-1,1])extrude(bucket,lugShape,.0012,steel,sign>0?.0133:-.0145,false,'bucket_attachment_lug_'+sign);
+  function linkageBar(parent,length,name) {
+    const s=new THREE.Shape();s.moveTo(0,-.0021);s.lineTo(length,-.0021);s.absarc(length,0,.0021,-Math.PI/2,Math.PI/2,false);
+    s.lineTo(0,.0021);s.absarc(0,0,.0021,Math.PI/2,Math.PI*1.5,false);s.closePath();
+    for(const sign of [-1,1])extrude(parent,s,.0011,steel,sign>0?.0135:-.0146,false,name+'_'+sign);
+    screw(parent,0,0,.031,.0018);
   }
+  linkageBar(bellcrank,rockerLength,'rocker_plate');linkageBar(coupler,linkLength,'coupler_plate');
+  screw(linkEye,0,0,.031,.0018);
+  root.userData.linkage={rockerLength,linkLength,estimated:true};
   function piston(parentA, pointA, parentB, pointB) {
     const anchorA=new THREE.Object3D(); anchorA.position.fromArray(pointA); parentA.add(anchorA);
     const anchorB=new THREE.Object3D(); anchorB.position.fromArray(pointB); parentB.add(anchorB);
@@ -207,11 +295,19 @@ export function createExcavator() {
   }
   piston(turret,[.010,.012,-.024],boom,[.015,-.007,-.013]);
   piston(boom,[.007,.024,0],stick,[.004,.013,0]);
-  piston(stick,[.009,-.008,-.012],bucket,[.010,.008,-.012]);
+  piston(stick,[.009,-.008,-.012],bellcrank,[.011,0,-.012]);
   const v1=new THREE.Vector3(),v2=new THREE.Vector3(),axis=new THREE.Vector3(0,1,0);
   function update(p) {
     root.position.set(p.x,0,p.z); root.rotation.y=p.heading;
     turret.rotation.y=p.turret; boom.rotation.z=p.boom; stick.rotation.z=p.stick; bucket.rotation.z=p.bucket;
+    const c=new THREE.Vector2(modelSpec.stickLength+bucketEye.x*Math.cos(p.bucket)-bucketEye.y*Math.sin(p.bucket),
+      bucketEye.x*Math.sin(p.bucket)+bucketEye.y*Math.cos(p.bucket));
+    const ac=c.clone().sub(linkageA),distance=ac.length();
+    const along=(rockerLength**2-linkLength**2+distance**2)/(2*distance);
+    const height=Math.sqrt(Math.max(0,rockerLength**2-along**2)),unit=ac.multiplyScalar(1/distance);
+    const d=linkageA.clone().addScaledVector(unit,along).add(new THREE.Vector2(-unit.y,unit.x).multiplyScalar(height));
+    bellcrank.rotation.z=Math.atan2(d.y-linkageA.y,d.x-linkageA.x);
+    coupler.position.set(d.x,d.y,0);coupler.rotation.z=Math.atan2(c.y-d.y,c.x-d.x);
     for (const {wheel,side} of rollers) wheel.rotation.y=p[side]/.012;
     for (const {blocks,side} of treads) for (let i=0;i<blocks.length;i++) {
       const q=trackPoint(i/blocks.length+p[side]/perimeter); blocks[i].position.set(q.x,q.y,0); blocks[i].rotation.z=q.angle;

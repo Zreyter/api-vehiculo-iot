@@ -2,6 +2,7 @@ import { AccessForm, VehicleApi, vehicleId } from './api.js';
 import { Joystick, bucketDirections, vehicleDirections } from './joystick.js';
 import { PracticeControl } from './practice-control.js';
 import { AssistPanel } from './assist-panel.js';
+import { ControlTilt } from './control-tilt.js';
 import { TwinMotion } from './twin-motion.js';
 
 const $ = id => document.getElementById(id);
@@ -41,7 +42,7 @@ class DrivePage {
         if (message || $('notice').dataset.tone !== 'info') this.show(message);
       },
     });
-    const inputs = { enabled: () => this.controller.snapshot().armed && !this.assist?.cameraActive,
+    const inputs = { enabled: () => this.controller.snapshot().armed && !this.assist.cameraActive && !this.gyro.active,
       press: (code, source) => this.press(code, source),
       replace: (code, source) => this.press(code, source, { replace: true }),
       release: source => this.releaseInput(source) };
@@ -50,6 +51,7 @@ class DrivePage {
       new Joystick($('bucket-stick'), bucketDirections, inputs),
     ];
     this.assist = new AssistPanel(this, actions);
+    this.gyro = new ControlTilt(this);
     $('arm').onclick = () => {
       if (this.controller.snapshot().armed) void this.stop();
       else this.activate();
@@ -90,6 +92,7 @@ class DrivePage {
       this.practice.clear();
       this.cameraOrder = null;
       this.commands = null;
+      this.gyro.cancel();
       this.assist.cancel();
       this.execution = null;
       this.lease = false;
@@ -102,7 +105,7 @@ class DrivePage {
     this.configureMobileOptions();
     this.configureKeys();
     this.bindInputs();
-    setInterval(() => void this.heartbeat(), 150);
+    setInterval(() => { this.gyro.stopIfUnavailable(); void this.heartbeat(); }, 150);
     setInterval(() => void this.refreshDevice(), 1500);
     this.render();
   }
@@ -261,10 +264,11 @@ class DrivePage {
   render() {
     const { armed, active, pulse } = this.controller.snapshot();
     const cameraActive = this.assist?.cameraActive;
-    const manual = armed && !cameraActive;
-    $('arm').disabled = Boolean(this.busy || this.stopping || this.execution || cameraActive || this.assist?.running);
+    const functions = armed && !cameraActive;
+    const manual = functions && !this.gyro.active;
+    $('arm').disabled = Boolean(this.busy || this.stopping || this.execution || cameraActive || this.gyro.active || this.assist?.running);
     $('operation-mode').disabled = armed || !!this.stopping || !!this.busy || !!this.execution ||
-      !!this.assist?.running || !!cameraActive || !!this.assist?.listener;
+      !!this.assist?.running || !!cameraActive || !!this.assist?.listener || this.gyro.active;
     $('arm').setAttribute('aria-pressed', String(manual));
     $('manual-hint').hidden = !manual;
     $('stop').hidden = !this.hasControlConnection();
@@ -277,16 +281,18 @@ class DrivePage {
     if (speed.value !== speedLabel) speed.value = speedLabel;
     document.querySelectorAll('[data-code]').forEach(button => {
       const code = Number(button.dataset.code);
-      button.disabled = !manual || !this.commands?.has(code);
-      button.toggleAttribute('data-active', manual && (pulse === code || active === code));
+      button.disabled = !functions || !this.commands?.has(code);
+      button.toggleAttribute('data-active', functions && (pulse === code || active === code));
     });
     this.assist?.render();
+    this.gyro.render();
     const mode = document.querySelector('.mode-buttons button[aria-pressed="true"] strong');
     $('open-control-modes').textContent = mode?.textContent || 'Modo';
   }
 
   activate(source) {
     if (this.assist.cameraActive && source !== 'camera') return false;
+    if (this.gyro.active && source !== 'gyro') return false;
     if (this.busy || this.stopping || !this.commands || this.execution || this.assist.running || document.hidden) return false;
     if (this.practice.enabled && !this.practice.commands.has(0)) {
       this.show('La práctica REST requiere un comando de parada identificable en el catálogo activo.');
@@ -305,14 +311,15 @@ class DrivePage {
     return Boolean(this.commands && this.api.socket?.readyState === WebSocket.OPEN);
   }
 
-  canUseAssist() {
+  canUseAssist(source) {
     return !this.practice.enabled && this.hasControlConnection() && !this.busy && !this.stopping && !this.execution &&
-      !this.controller.snapshot().armed && !document.hidden;
+      (!this.gyro.active || source === 'gyro') && !this.controller.snapshot().armed && !document.hidden;
   }
 
   press(code, source, options) {
     if (code === 0) { void this.stop(); return; }
     if (source === 'camera' ? !this.assist.camera.stream : this.assist.cameraActive) return;
+    if (this.gyro.active && source !== 'gyro' && !source.startsWith('button:')) return;
     if (code === 8) { if (!document.hidden) void this.runDemo(); return; }
     if (document.hidden || !this.controller.press(code, source, options)) return;
     if (source.startsWith('key:') || source.startsWith('pad:')) {
@@ -387,6 +394,7 @@ class DrivePage {
     this.stopModel();
     this.revision++;
     if (this.stopping) return this.stopping;
+    this.gyro.cancel();
     this.assist.cancel();
     this.stopping = this.release().finally(() => { this.stopping = null; this.render(); });
     this.render();
@@ -500,7 +508,7 @@ class DrivePage {
     refresh();
     $('open-bindings').onclick = () => {
       $('control-options').hidePopover?.();
-      if (this.controller.snapshot().armed || this.execution || this.startingDemo || this.assist.cameraActive || this.assist.running) {
+      if (this.controller.snapshot().armed || this.execution || this.startingDemo || this.gyro.active || this.assist.cameraActive || this.assist.running) {
         void this.stop();
       }
       $('key-settings').showModal();
@@ -530,6 +538,7 @@ class DrivePage {
     window.addEventListener('pagehide', () => {
       this.pageClosed = true;
       this.modelViewer?.dispose();
+      this.gyro.cancel();
       this.assist.cancel();
       this.api.close();
     });

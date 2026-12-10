@@ -157,6 +157,7 @@
           <button id="arm" type="button" aria-pressed="false"><strong>Manual</strong><span>Joysticks</span></button>
           <button id="start-camera" type="button" aria-pressed="false" hidden disabled><strong>Cámara</strong><span>Gestos con la mano</span></button>
           <button id="listen-voice" type="button" aria-pressed="false" hidden disabled><strong>Kiwi</strong><span>Control por voz</span></button>
+          <button id="start-gyro" type="button" aria-pressed="false" hidden disabled><strong>Giroscopio</strong><span>Inclina el teléfono</span></button>
         </div>
         <div class="mode-feedback">
           <p id="manual-hint" hidden>Mantén el joystick para mover y suéltalo para detenerte.</p>
@@ -172,6 +173,7 @@
             </div>
           </div>
           <div class="stick-legend"><span>↑ Avanza</span><span>← → Gira</span><span>↓ Retrocede</span></div>
+          <p id="gyro-status" class="gyro-control" role="status" hidden></p>
         </section>
         <section class="control-model" aria-label="Gemelo digital de la excavadora">
           <div id="control-model-viewport" class="control-model-viewport"></div>
@@ -187,6 +189,7 @@
             </div>
           </div>
           <div class="stick-legend"><span>↑ Agarra</span><span>← → Gira</span><span>↓ Suelta</span></div>
+          <button id="gyro-bucket" class="gyro-control" type="button" aria-pressed="false" hidden>Mantén para girar la pala</button>
         </section>
       </div>
       <section class="card gesture-card" id="gesture-card" aria-label="Cámara de gestos" hidden>
@@ -274,7 +277,6 @@
   </div>
   <div id="control-modes" class="card control-options" popover role="region" aria-label="Modos de control">
     <div class="mode-menu-items"></div>
-    <button type="button" disabled>Giroscopio (próximamente)</button>
   </div>
   <dialog class="card" id="key-settings" aria-labelledby="key-title">
     <div class="dialog-content">

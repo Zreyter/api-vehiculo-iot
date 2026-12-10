@@ -380,6 +380,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
   gap: 3px;
 }
 .control-page .stick-label { flex-wrap: nowrap; gap: 4px; }
+.control-page .stick-card:has(.gyro-control:not([hidden])) { grid-template-rows: auto minmax(0, 1fr) auto; }
+.stick-card:has(.gyro-control:not([hidden])) .stick-legend { display: none; }
+#gyro-status { margin: 0; color: var(--muted); font-size: .75rem; text-align: center; }
+#gyro-bucket { min-height: 44px; padding: 3px 6px; font-size: .78rem; line-height: 1.2; touch-action: none; user-select: none; }
+#gyro-bucket[aria-pressed="true"] { background: var(--amber); border-color: #d5942d; }
 .control-page .stick-label h2 { font-size: clamp(.86rem, 2.8vw, 1.1rem); }
 .control-page .stick-label span { white-space: nowrap; font-size: clamp(.65rem, 2vw, .88rem); }
 .control-page .stick-area {

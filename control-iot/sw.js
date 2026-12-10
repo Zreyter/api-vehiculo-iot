@@ -1,8 +1,8 @@
 /* Conserva la interfaz instalable. Peticiones a la API y el token quedan fuera de la caché. */
-const cacheName = 'excavadora-shell-v52-control-and-vehicles';
+const cacheName = 'excavadora-shell-v53-tilt-control';
 const paths = ['./gemelo.html', './css/twin.css', './js/twin-config.js', './js/twin-model.js', './js/twin-motion.js', './js/twin-sync.js', './js/twin-viewer.js', './js/twin-page.js', './js/twin-entry.js', './vendor/three/three.module.min.js', './vendor/three/three.core.min.js', './vendor/three/OrbitControls.js', './', './index.html', './monitor.html', './manifest.webmanifest', './config.js', './css/styles.css',
   './css/control-model.css', './css/control-mobile.css', './js/twin-landscape.js', './js/api.js', './js/connectivity.js', './js/practice-control.js', './css/bootstrap-grid.min.css', './js/joystick.js', './js/app.js', './js/monitor.js', './js/assist.js', './js/assist-panel.js',
-  './iniciar-sesion.html', './js/iniciar-sesion.js', './css/administracion.css',
+  './iniciar-sesion.html', './js/iniciar-sesion.js', './css/administracion.css', './js/control-tilt.js',
   './js/voice.js', './js/drive-controller.js', './assets/favicon/excavadora-192.png', './assets/favicon/excavadora-512.png',
   './assets/linkedin-in.png', './assets/github-mark.png'];
 const urls = paths.map(path => new URL(path, self.registration.scope).href);

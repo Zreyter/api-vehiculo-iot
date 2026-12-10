@@ -349,6 +349,7 @@ export class AccessForm {
       } catch (error) {
         if (version !== accessVersion) return;
         api.close();
+        form.hidden = false;
         notice.textContent = error.message;
         setStatus('Sin conexión', 'offline');
       } finally {
@@ -361,6 +362,7 @@ export class AccessForm {
       if (role !== 'iot-monitor' || !resume) {
         content.hidden = true;
         formPosition.replaceWith(form);
+        if (resume) form.hidden = false;
       }
       retry();
     });
@@ -371,6 +373,7 @@ export class AccessForm {
       resume = false;
       content.hidden = true;
       formPosition.replaceWith(form);
+      form.hidden = false;
       api.token = '';
       setStatus('Sin conexión', 'offline');
       clearTimeout(reconnectTimer);
@@ -390,7 +393,12 @@ export class AccessForm {
     const remembered = readCode('sessionStorage') || saved;
     if (remembered) {
       input.value = remembered;
-      void connect();
+      if (form.checkValidity()) {
+        void connect();
+        return;
+      }
     }
+    form.hidden = false;
+    setStatus('Sin conexión', 'offline');
   }
 }

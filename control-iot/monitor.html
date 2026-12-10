@@ -15,7 +15,7 @@
     <a class="brand" href="./"><img src="./assets/favicon/excavadora-192.png" alt="">Excavadora IoT</a>
     <nav class="main-nav" aria-label="Páginas">
       <a href="./">Control</a><a href="./monitor.html" aria-current="page">Monitoreo</a>
-      <a href="./iniciar-sesion.html" data-sign-in>Iniciar sesión</a>
+      <a href="./iniciar-sesion.html" data-sign-in hidden>Iniciar sesión</a>
       <a data-swagger aria-label="Documentación de la API">API</a>
     </nav>
     <button id="logout" type="button" class="subtle session-end" hidden>Cerrar sesión</button>
@@ -23,9 +23,9 @@
   <main class="shell">
     <div class="title page-heading">
       <h1>Actividad del vehículo</h1>
-      <p class="status" id="status" data-state="offline" aria-live="polite">Sin conexión</p>
+      <p class="status" id="status" data-state="pending" aria-live="polite">Cargando…</p>
     </div>
-    <form class="card login" id="login" method="post" autocomplete="on">
+    <form class="card login" id="login" method="post" autocomplete="on" hidden>
       <input type="hidden" name="username" autocomplete="username" value="Excavadora IoT">
       <div class="login-field">
         <label for="token">Código de acceso</label>

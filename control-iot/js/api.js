@@ -7,11 +7,12 @@ export const vehicleId = personal ? Number(unidad) : config.vehicleId;
 export const buyerKey = 'excavadora.comprador:' + new URL(config.api).origin;
 export const adminKey = 'excavadora.administrador:' + new URL(config.api).origin;
 if (personal) {
-  for (const link of document.querySelectorAll('.main-nav a[href="./"], .main-nav a[href="./monitor.html"], .main-nav a[href="./gemelo.html"]')) {
+  for (const link of document.querySelectorAll('.main-nav a[href="./"], .main-nav a[href="./monitor.html"]')) {
     link.search = new URLSearchParams({ unidad });
   }
 }
 const tokenKey = 'excavadora.access:' + new URL(config.api).origin;
+const signInPage = './iniciar-sesion.html';
 
 function readCode(storage) {
   try { return window[storage].getItem(tokenKey) || ''; }
@@ -142,11 +143,69 @@ export class VehicleApi extends EventTarget {
   close() { this.socket?.close(); }
 }
 
+function accountSession() {
+  if (!config.comercial) return null;
+  for (const key of [adminKey, buyerKey]) {
+    const token = sessionStorage.getItem(key);
+    if (token) return { key, token };
+  }
+  return null;
+}
+
+const logoutButton = document.querySelector('.header #logout');
+const signInLink = document.querySelector('[data-sign-in]');
+
+export function updateSessionHeader(active = Boolean(config.comercial ? accountSession() : readCode('sessionStorage'))) {
+  if (signInLink) signInLink.hidden = active;
+  if (logoutButton) logoutButton.hidden = !active;
+}
+
+async function revokeAccount(api, key) {
+  const token = api.token;
+  try {
+    await api.request('/comercial/sesion', { method: 'DELETE' });
+  } catch (error) {
+    if (error.status !== 401) throw error;
+  }
+  if (sessionStorage.getItem(key) === token) sessionStorage.removeItem(key);
+  updateSessionHeader();
+  location.replace(signInPage);
+}
+
+if (logoutButton) {
+  updateSessionHeader();
+  window.addEventListener('pageshow', () => {
+    logoutButton.disabled = false;
+    updateSessionHeader();
+  });
+  logoutButton.onclick = async () => {
+    logoutButton.disabled = true;
+    try {
+      const account = accountSession();
+      if (account) {
+        const api = new VehicleApi();
+        api.token = account.token;
+        await revokeAccount(api, account.key);
+      } else {
+        saveCode('sessionStorage', '');
+        saveCode('localStorage', '');
+        updateSessionHeader();
+        location.replace(config.comercial ? signInPage : './');
+      }
+    } catch (error) {
+      const notice = document.getElementById('notice') || document.getElementById('aviso') ||
+        document.getElementById('twin-notice');
+      if (notice) notice.textContent = 'No se pudo confirmar la salida. ' + error.message;
+      logoutButton.disabled = false;
+    }
+  };
+}
+
 /** Comparte la sesión entre páginas y solo recuerda el código con permiso explícito. */
 export class AccessForm {
   accesoComprador(api, role, content, onConnect) {
     const token = sessionStorage.getItem(buyerKey);
-    const volver = () => location.replace('./iniciar-sesion.html');
+    const volver = () => location.replace(signInPage);
     if (!token || !Number.isSafeInteger(vehicleId) || vehicleId <= 0) {
       volver();
       return;
@@ -193,18 +252,18 @@ export class AccessForm {
       }
     };
     api.addEventListener('disconnect', reintentar);
-    document.querySelector('#logout').onclick = async () => {
+    logoutButton.onclick = async () => {
+      logoutButton.disabled = true;
       activo = false;
       clearTimeout(timer);
       content.hidden = true;
       api.close();
       try {
-        await api.request('/comercial/sesion', { method: 'DELETE' });
-        sessionStorage.removeItem(buyerKey);
-        volver();
+        await revokeAccount(api, buyerKey);
       } catch (err) {
         notice.textContent = 'No se pudo confirmar la salida. ' + err.message;
         activo = true;
+        logoutButton.disabled = false;
         reintentar();
       }
     };
@@ -217,7 +276,7 @@ export class AccessForm {
     const form = document.querySelector('#login');
     if (config.comercial && !personal) {
       form.hidden = true;
-      location.replace('./iniciar-sesion.html');
+      location.replace(signInPage);
       return;
     }
     if (personal) {
@@ -273,6 +332,7 @@ export class AccessForm {
         attempts = 0;
         resume = true;
         saveCode('sessionStorage', code);
+        updateSessionHeader(true);
         if (!saveCode('localStorage', remember.checked ? code : '') && remember.checked) {
           remember.checked = false;
           notice.textContent = 'El navegador no pudo recordar el código.';
@@ -306,7 +366,7 @@ export class AccessForm {
     });
     form.addEventListener('submit', event => { event.preventDefault(); void connect(true); });
     remember.addEventListener('change', () => { if (!remember.checked) saveCode('localStorage', ''); });
-    document.querySelector('#logout').addEventListener('click', () => {
+    logoutButton.onclick = () => {
       accessVersion++;
       resume = false;
       content.hidden = true;
@@ -316,11 +376,12 @@ export class AccessForm {
       clearTimeout(reconnectTimer);
       saveCode('sessionStorage', '');
       saveCode('localStorage', '');
+      updateSessionHeader(false);
       remember.checked = false;
       input.value = '';
       showCode(false);
       api.close();
-    });
+    };
     window.addEventListener('pagehide', () => { resume = false; clearTimeout(reconnectTimer); });
     window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
     const saved = readCode('localStorage');

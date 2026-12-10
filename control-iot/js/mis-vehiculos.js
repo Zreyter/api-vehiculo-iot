@@ -48,21 +48,10 @@ async function actualizar() {
   }
 }
 
-$('salir').onclick = async () => {
-  $('salir').disabled = true;
-  try {
-    await api.request('/comercial/sesion', { method: 'DELETE' });
-    sessionStorage.removeItem(buyerKey);
-    volver();
-  } catch (err) {
-    $('aviso').textContent = err.message;
-    $('salir').disabled = false;
-  }
-};
 $('actualizar').onclick = actualizar;
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 api.token = config.comercial ? sessionStorage.getItem(buyerKey) : '';
 if (api.token) {
-  $('salir').hidden = $('actualizar').hidden = false;
+  $('actualizar').hidden = false;
   void actualizar();
 } else volver();

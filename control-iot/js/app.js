@@ -112,7 +112,7 @@ class DrivePage {
       '(orientation: landscape) and (max-width: 1100px) and (max-height: 600px), ' +
       '(pointer: coarse) and (max-width: 1200px)');
     const sections = [
-      ['#open-bindings', '#control-options .options-buttons'], ['#logout', '#control-options .options-buttons'],
+      ['#open-bindings', '#control-options .options-buttons'],
       ['.main-nav', '#control-options .options-navigation'], ['#install', '#control-options .options-navigation'],
       ['.site-footer', '#control-options .options-navigation'],
       ['.mode-buttons', '.mode-menu-items'],
@@ -511,7 +511,7 @@ class DrivePage {
   bindInputs() {
     window.addEventListener('keydown', event => {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || !this.api.socket ||
-          event.target.closest?.('input,select,[contenteditable],#control-options button,#control-modes button,#open-control-options,#open-control-modes')) return;
+          event.target.closest?.('input,select,[contenteditable],#control-options button,#control-modes button,#open-control-options,#open-control-modes,#logout')) return;
       if ($('key-settings').open && event.target.closest?.('button')) return;
       const action = actions.find(item => this.keys[item.code] === event.code);
       if (!action) return;

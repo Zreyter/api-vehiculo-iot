@@ -308,6 +308,7 @@ export class TwinPage {
   bind() {
     window.addEventListener('keydown', e => {
       if (e.target.closest?.('input,select,[contenteditable]') || document.querySelector('dialog[open]')) return;
+      if (e.code !== 'Escape' && e.target.closest?.('#logout')) return;
       if (e.code === 'Space' || e.code === 'Escape') { e.preventDefault(); void this.stop(); return; }
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || this.source !== 'manual') return;
       if (keyCodes[e.code]) { e.preventDefault(); this.press(keyCodes[e.code], 'key:' + e.code); }

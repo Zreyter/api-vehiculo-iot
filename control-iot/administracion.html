@@ -15,10 +15,11 @@
   <header class="header">
         <a class="brand" href="./iniciar-sesion.html"><img src="./assets/favicon/excavadora-192.png" alt="">Excavadora IoT</a>
         <nav class="main-nav" aria-label="Páginas">
-      <a href="./gemelo.html">Gemelo 3D</a><a href="./exhibicion.html">Exhibición</a><a href="./iniciar-sesion.html">Iniciar sesión</a></nav>
+      <a href="./exhibicion.html">Exhibición</a><a href="./iniciar-sesion.html" data-sign-in>Iniciar sesión</a></nav>
+    <button id="logout" type="button" class="subtle session-end" hidden>Cerrar sesión</button>
   </header>
   <main class="shell">
-    <div class="section-title"><h1>Administración</h1><button type="button" id="salir" hidden>Salir</button></div>
+    <h1>Administración</h1>
     <p id="aviso" role="status" aria-live="polite"></p>
     <p id="volver-acceso" hidden><a href="./iniciar-sesion.html">Volver al inicio de sesión</a></p>
     <div id="inventario" hidden>

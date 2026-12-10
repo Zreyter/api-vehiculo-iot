@@ -3,7 +3,7 @@ import { abrirSecuencias } from './secuencias.js';
 import { abrirUnidad } from './ficha-unidad.js';
 import { Connectivity } from './connectivity.js';
 import config from '../config.js';
-import { adminKey, VehicleApi } from './api.js';
+import { adminKey, updateSessionHeader, VehicleApi } from './api.js';
 
 const api = new VehicleApi();
 if (config.comercial) new Connectivity(api);
@@ -17,10 +17,11 @@ const labels = { total_modelos: 'Modelos', total_unidades: 'Unidades', asignadas
 function session(active, message = '') {
   ++reads;
   $('volver-acceso').hidden = active || !config.comercial;
-  $('inventario').hidden = $('salir').hidden = !active;
+  $('inventario').hidden = !active;
   $('aviso').textContent = message;
   if (!active) {
     sessionStorage.removeItem(adminKey);
+    updateSessionHeader();
     api.token = '';
     $('metricas').replaceChildren();
     $('filas').replaceChildren();
@@ -141,14 +142,6 @@ async function refresh() {
   }
 }
 
-$('salir').onclick = async () => {
-  try {
-    await api.request('/comercial/sesion',{ method: 'DELETE' });
-    session(false);
-    location.replace('./iniciar-sesion.html');
-  }
-  catch (err) { $('aviso').textContent = 'No se pudo confirmar la salida. ' + err.message; }
-};
 $('vista').onchange = () => { start = 0; void refresh(); };
 $('filtro').onsubmit = event => { event.preventDefault(); filter = $('filtro').elements.buscar.value.trim(); start = 0; void refresh(); };
 $('anterior').onclick = () => { start = Math.max(0,start-pageSize); void refresh(); };

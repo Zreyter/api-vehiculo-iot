@@ -11,8 +11,9 @@
 <body class="twin-page">
   <header class="header">
     <a class="brand" href="./iniciar-sesion.html"><img src="./assets/favicon/excavadora-192.png" alt=""><span>Excavadora IoT</span></a>
-    <nav class="main-nav" aria-label="Páginas"><a href="./gemelo.html" aria-current="page">Gemelo 3D</a><a href="./exhibicion.html">Exhibición</a><a href="./iniciar-sesion.html">Iniciar sesión</a></nav>
+    <nav class="main-nav" aria-label="Páginas"><a href="./exhibicion.html">Exhibición</a><a href="./iniciar-sesion.html" data-sign-in>Iniciar sesión</a></nav>
     <button type="button" id="twin-stop" class="danger">■ DETENER</button>
+    <button id="logout" type="button" class="subtle session-end" hidden>Cerrar sesión</button>
   </header>
   <main class="twin-shell">
     <div class="twin-heading"><div><span class="twin-eyebrow">PRÁCTICA 5.4 · MODELO ARTICULADO</span><h1>Tu excavadora, en 3D</h1></div><span class="twin-badge" id="twin-mode-label">DEMO · sin hardware</span></div>

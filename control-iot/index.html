@@ -20,9 +20,8 @@
   <header class="header">
     <a class="brand" href="./" aria-label="Excavadora IoT"><img src="./assets/favicon/excavadora-192.png" alt=""><span>Excavadora IoT</span></a>
     <nav class="main-nav" aria-label="Páginas">
-      <a href="./gemelo.html">Gemelo 3D</a>
       <a href="./" aria-current="page">Control</a><a href="./monitor.html">Monitoreo</a>
-      <a href="./iniciar-sesion.html">Iniciar sesión</a>
+      <a href="./iniciar-sesion.html" data-sign-in>Iniciar sesión</a>
     </nav>
     <a id="install" class="subtle apk-download" href="./assets/downloads/Mando-IoT-Usuarios-1.11.apk"
       download hidden aria-label="Instalar Mando IoT para Android">Instalar</a>
@@ -30,6 +29,7 @@
     <button id="open-control-modes" type="button" class="subtle" popovertarget="control-modes" hidden>Modo</button>
     <button id="open-control-options" type="button" class="subtle" popovertarget="control-options" hidden>Opciones</button>
     <button id="stop" type="button" class="danger stop-control" hidden>Detener</button>
+    <button id="logout" type="button" class="subtle session-end" hidden>Cerrar sesión</button>
   </header>
   <main class="shell">
     <div class="title page-heading">
@@ -151,7 +151,6 @@
               <option value="rest">Práctica REST · solo registro</option>
             </select>
             <button id="open-bindings" type="button" aria-haspopup="dialog">Teclado y mando</button>
-            <button id="logout" type="button">Salir</button>
           </div>
         </div>
         <div class="mode-buttons">

@@ -10,19 +10,26 @@
   <link rel="stylesheet" href="./css/administracion.css">
   <script type="module" src="./js/mis-vehiculos.js"></script>
 </head>
-<body class="monitor-page admin-page">
+<body class="monitor-page admin-page vehicles-page">
   <header class="header">
-        <a class="brand" href="./iniciar-sesion.html"><img src="./assets/favicon/excavadora-192.png" alt="">Excavadora IoT</a>
-        <nav class="main-nav" aria-label="Páginas">
-      <a href="./exhibicion.html">Exhibición</a><a href="./iniciar-sesion.html" data-sign-in>Iniciar sesión</a></nav>
+    <a class="brand" href="./mis-vehiculos.html"><img src="./assets/favicon/excavadora-192.png" alt="">Excavadora IoT</a>
+    <nav class="main-nav" aria-label="Páginas">
+      <a href="./mis-vehiculos.html" aria-current="page">Mis vehículos</a>
+      <a href="./exhibicion.html">Exhibición</a>
+      <a href="./iniciar-sesion.html" data-sign-in hidden>Iniciar sesión</a>
+    </nav>
     <button id="logout" type="button" class="subtle session-end" hidden>Cerrar sesión</button>
   </header>
   <main class="shell">
-    <p><a href="./assets/downloads/Mando-IoT-Usuarios-1.11.apk" download>Descargar Mando IoT para Android</a></p>
-    <h1>Mis vehículos</h1>
-    <p id="aviso" role="status" aria-live="polite"></p>
-    <div id="unidades" class="unidades-personales"></div>
-    <button type="button" id="actualizar" hidden>Actualizar unidades</button>
+    <div class="title page-heading">
+      <h1>Mis vehículos</h1>
+      <div class="vehicle-tools">
+        <button type="button" id="actualizar" hidden>Actualizar</button>
+        <a href="./assets/downloads/Mando-IoT-Usuarios-1.11.apk" download>Descargar app para Android</a>
+      </div>
+    </div>
+    <p id="aviso" class="card vehicles-notice" role="status">Cargando tus vehículos…</p>
+    <div id="unidades" class="vehicle-grid"></div>
   </main>
   <footer class="site-footer">Desarrollado por Jose Efren Quintanilla Morales · 2026</footer>
 </body>

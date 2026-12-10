@@ -50,7 +50,10 @@ class DrivePage {
       new Joystick($('bucket-stick'), bucketDirections, inputs),
     ];
     this.assist = new AssistPanel(this, actions);
-    $('arm').onclick = () => this.activate();
+    $('arm').onclick = () => {
+      if (this.controller.snapshot().armed) void this.stop();
+      else this.activate();
+    };
     $('stop').onclick = () => this.stop();
     $('run-demo').onclick = () => this.execution ? this.stop() : this.runDemo();
     $('demo').onchange = () => this.render();
@@ -259,29 +262,23 @@ class DrivePage {
     const { armed, active, pulse } = this.controller.snapshot();
     const cameraActive = this.assist?.cameraActive;
     const manual = armed && !cameraActive;
-    $('arm').disabled = this.busy || !!this.stopping || armed || !!this.execution || cameraActive || !!this.assist?.running;
+    $('arm').disabled = Boolean(this.busy || this.stopping || this.execution || cameraActive || this.assist?.running);
     $('operation-mode').disabled = armed || !!this.stopping || !!this.busy || !!this.execution ||
       !!this.assist?.running || !!cameraActive || !!this.assist?.listener;
-    const manualSelected = manual;
-    $('arm').setAttribute('aria-pressed', String(manualSelected));
-    $('manual-hint').hidden = !manualSelected;
+    $('arm').setAttribute('aria-pressed', String(manual));
+    $('manual-hint').hidden = !manual;
     $('stop').hidden = !this.hasControlConnection();
     $('run-demo').disabled = this.busy || (!this.execution && !$('demo').value);
     $('run-demo').textContent = this.execution ? 'Cancelar' : 'Ejecutar';
     $('demo').disabled = this.busy || !!this.execution;
     for (const stick of this.sticks || []) stick.element.setAttribute('aria-disabled', String(!manual));
-    const multiplier = this.modelMotion.travelMultiplier;
     const speed = $('control-model-speed');
-    const speedLabel = `×${multiplier}`;
+    const speedLabel = `×${this.modelMotion.travelMultiplier}`;
     if (speed.value !== speedLabel) speed.value = speedLabel;
     document.querySelectorAll('[data-code]').forEach(button => {
       const code = Number(button.dataset.code);
       button.disabled = !manual || !this.commands?.has(code);
-      if (code === 6) {
-        const fast = multiplier !== 1;
-        button.setAttribute('aria-pressed', String(fast));
-        button.toggleAttribute('data-active', fast);
-      } else button.toggleAttribute('data-active', manual && (pulse === code || active === code));
+      button.toggleAttribute('data-active', manual && (pulse === code || active === code));
     });
     this.assist?.render();
     const mode = document.querySelector('.mode-buttons button[aria-pressed="true"] strong');

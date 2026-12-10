@@ -4,54 +4,73 @@ import { buyerKey, VehicleApi } from './api.js';
 
 const api = new VehicleApi();
 const $ = id => document.getElementById(id);
-let version = 0;
+const refresh = $('actualizar');
+const list = $('unidades');
+const notice = $('aviso');
 const volver = () => location.replace('./iniciar-sesion.html');
 
 function tarjeta(unidad) {
   const card = document.createElement('article');
-  card.className = 'card';
-  const title = document.createElement('h2'), model = document.createElement('p');
+  card.className = 'card vehicle-card';
+  const header = document.createElement('header');
+  const identity = document.createElement('div');
+  const title = document.createElement('h2');
+  const model = document.createElement('p');
+  const unit = document.createElement('span');
   title.textContent = unidad.nombre;
-  model.textContent = unidad.modelo + ' · Unidad ' + unidad.id_vehiculo;
-  card.append(title, model);
+  model.textContent = unidad.modelo;
+  unit.className = 'vehicle-unit';
+  unit.textContent = 'Unidad ' + unidad.id_vehiculo;
+  identity.append(title, model);
+  header.append(identity, unit);
+  const actions = document.createElement('div');
+  actions.className = 'vehicle-actions';
+  const id = encodeURIComponent(unidad.id_vehiculo);
   for (const [nombre, ruta] of [['Controlar', './'], ['Monitorear', './monitor.html'], ['Gemelo 3D', './gemelo.html']]) {
     const link = document.createElement('a');
-    link.href = ruta + '?unidad=' + encodeURIComponent(unidad.id_vehiculo);
+    link.href = ruta + '?unidad=' + id;
     link.textContent = nombre;
     link.setAttribute('aria-label', nombre + ' ' + unidad.nombre);
-    card.append(link);
+    if (ruta === './') link.className = 'primary';
+    actions.append(link);
   }
   const editar = document.createElement('button');
+  editar.type = 'button';
   editar.textContent = 'Mis demos';
-  editar.onclick = () => abrirSecuencias(api,unidad);
-  card.append(editar);
+  editar.setAttribute('aria-label', 'Mis demos de ' + unidad.nombre);
+  editar.onclick = () => abrirSecuencias(api, unidad);
+  actions.append(editar);
+  card.append(header, actions);
   return card;
 }
 
 async function actualizar() {
-  const actual = ++version;
-  $('aviso').textContent = 'Consultando tus vehículos…';
-  $('unidades').replaceChildren();
+  if (refresh.disabled) return;
+  refresh.disabled = true;
+  list.setAttribute('aria-busy', 'true');
+  notice.textContent = list.children.length ? 'Actualizando tus vehículos…' : 'Cargando tus vehículos…';
   try {
     const unidades = await api.get('/comercial/mis-vehiculos');
-    if (actual !== version) return;
-    $('unidades').replaceChildren(...unidades.map(tarjeta));
-    $('aviso').textContent = unidades.length ? '' : 'Todavía no tienes vehículos asignados.';
+    list.replaceChildren(...unidades.map(tarjeta));
+    notice.textContent = unidades.length ? '' : 'Todavía no tienes vehículos asignados.';
   } catch (err) {
-    if (actual !== version) return;
     if (err.status === 401 || err.status === 403) {
       sessionStorage.removeItem(buyerKey);
+      list.replaceChildren();
       volver();
       return;
     }
-    $('aviso').textContent = err.message;
+    notice.textContent = 'No se pudieron actualizar tus vehículos. ' + err.message;
+  } finally {
+    list.removeAttribute('aria-busy');
+    refresh.disabled = false;
   }
 }
 
-$('actualizar').onclick = actualizar;
+refresh.onclick = actualizar;
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 api.token = config.comercial ? sessionStorage.getItem(buyerKey) : '';
 if (api.token) {
-  $('actualizar').hidden = false;
+  refresh.hidden = false;
   void actualizar();
 } else volver();

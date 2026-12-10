@@ -31,6 +31,26 @@
 .admin-page [role="status"]:empty { margin: 0; }
 .unidades-personales { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: 1rem; margin-block: 1rem; }
 .unidades-personales a { display: inline-block; padding: .6rem .75rem; color: var(--ink); text-decoration: underline; }
+.vehicles-page .page-heading { gap: 12px 24px; margin-bottom: 20px; }
+.vehicle-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.vehicle-tools a { padding-block: 8px; color: var(--muted); font-weight: 650; text-decoration: underline; }
+.vehicles-notice { margin: 0 0 16px; color: var(--muted); }
+.vehicles-notice:empty { display: none; }
+.vehicle-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 16px; }
+.vehicle-card { display: grid; grid-template-rows: 1fr auto; gap: 18px; box-shadow: 0 5px 20px #162c250d; }
+.vehicle-card > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.vehicle-card h2 { font-size: 1.25rem; color: var(--green); }
+.vehicle-card h2, .vehicle-card p { overflow-wrap: anywhere; }
+.vehicle-card p { margin: 4px 0 0; color: var(--muted); }
+.vehicle-unit { padding: 3px 8px; border-radius: 999px; background: #e0e9db; font-size: .8rem; font-weight: 650; white-space: nowrap; }
+.vehicle-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.vehicle-actions > * {
+  display: grid; place-items: center; min-height: 44px; padding: 6px 4px;
+  border: 1px solid #bfc6b8; border-radius: 8px; background: #eef2e9;
+  font-size: .84rem; font-weight: 680; text-align: center; overflow-wrap: anywhere;
+}
+.vehicle-actions .primary { grid-column: 1 / -1; border-color: #daa138; background: var(--amber); font-size: 1rem; }
+.vehicle-actions a:hover { filter: brightness(.94); }
 .pasos { padding-inline-start: 2rem; }
 .pasos li { padding: .6rem 0; border-bottom: 1px solid var(--line); }
 .pasos li label { margin-block: .35rem; }

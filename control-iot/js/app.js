@@ -111,7 +111,6 @@ class DrivePage {
       '(pointer: coarse) and (max-width: 1200px)');
     const sections = [
       ['#open-bindings', '.options-buttons'], ['#logout', '.options-buttons'],
-      ['.console .actions', '.options-controls'], ['.console .demo', '.options-controls'],
       ['.main-nav', '.options-navigation'], ['#install', '.options-navigation'],
       ['.site-footer', '.options-navigation'],
     ].map(([selector, destination]) => {
@@ -131,7 +130,7 @@ class DrivePage {
     };
     mobile.addEventListener('change', reflow);
     reflow();
-    for (const id of ['logout', 'run-demo']) $(id).addEventListener('click', () => options.hidePopover());
+    $('logout').addEventListener('click', () => options.hidePopover());
     const video = $('gesture-video');
     video.addEventListener('resize', () => {
       if (video.videoWidth && video.videoHeight) {

@@ -205,19 +205,21 @@
         </div>
         <p id="gesture-status" class="muted" role="status"></p>
       </section>
-      <section class="card actions" aria-labelledby="functions-heading">
-        <h2 id="functions-heading">Funciones</h2>
-        <div class="button-grid">
-          <button type="button" data-code="7">Luces</button><button type="button" data-code="6">Velocidad</button>
-          <button type="button" data-code="5">Silencio</button><button type="button" data-code="9">Encender</button>
-          <button type="button" data-code="14">Apagar</button>
-        </div>
-      </section>
-      <section class="card demo" aria-labelledby="demo-heading">
-        <h2 id="demo-heading">Demostraciones</h2>
-        <select id="demo" aria-label="Demo guardada"><option value="">Elige una demo</option></select>
-        <button type="button" class="primary" id="run-demo">Ejecutar</button>
-      </section>
+      <div class="control-commands">
+        <section class="card actions" aria-labelledby="functions-heading">
+          <h2 id="functions-heading">Funciones</h2>
+          <div class="button-grid">
+            <button type="button" data-code="7">Luces</button><button type="button" data-code="6">Velocidad</button>
+            <button type="button" data-code="5">Silencio</button><button type="button" data-code="9">Encender</button>
+            <button type="button" data-code="14">Apagar</button>
+          </div>
+        </section>
+        <section class="card demo" aria-labelledby="demo-heading">
+          <h2 id="demo-heading">Demostraciones</h2>
+          <select id="demo" aria-label="Demo guardada"><option value="">Elige una demo</option></select>
+          <button type="button" class="primary" id="run-demo">Ejecutar</button>
+        </section>
+      </div>
     </section>
     <div class="control-feedback">
       <p id="receipt" role="status" hidden></p>

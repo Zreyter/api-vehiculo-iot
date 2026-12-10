@@ -3,12 +3,12 @@ import { abrirSecuencias } from './secuencias.js';
 import { abrirUnidad } from './ficha-unidad.js';
 import { Connectivity } from './connectivity.js';
 import config from '../config.js';
-import { VehicleApi } from './api.js';
+import { adminKey, VehicleApi } from './api.js';
 
 const api = new VehicleApi();
 if (config.comercial) new Connectivity(api);
 const $ = id => document.getElementById(id);
-const login = $('acceso'), form = $('modelo'), editor = $('editor');
+const form = $('modelo'), editor = $('editor');
 const pageSize = 15;
 let start = 0, filter = '', editing = null, reads = 0;
 const labels = { total_modelos: 'Modelos', total_unidades: 'Unidades', asignadas: 'Asignadas',
@@ -16,10 +16,11 @@ const labels = { total_modelos: 'Modelos', total_unidades: 'Unidades', asignadas
 
 function session(active, message = '') {
   ++reads;
-  login.hidden = active || !config.comercial;
+  $('volver-acceso').hidden = active || !config.comercial;
   $('inventario').hidden = $('salir').hidden = !active;
   $('aviso').textContent = message;
   if (!active) {
+    sessionStorage.removeItem(adminKey);
     api.token = '';
     $('metricas').replaceChildren();
     $('filas').replaceChildren();
@@ -140,28 +141,12 @@ async function refresh() {
   }
 }
 
-login.onsubmit = async event => {
-  event.preventDefault();
-  const submit = login.querySelector('button');
-  submit.disabled = true;
-  try {
-    const result = await api.post('/comercial/acceso',{ correo: login.elements.correo.value, clave: login.elements.clave.value });
-    api.token = result.token;
-    login.elements.clave.value = '';
-    if (result.rol !== 'admin') {
-      await api.request('/comercial/sesion',{ method: 'DELETE' });
-      session(false,'Se requiere una cuenta de administrador.');
-      return;
-    }
-    start = 0; filter = ''; $('filtro').reset();
-    session(true);
-    await refresh();
-  } catch (err) { session(false,err.message); }
-  finally { submit.disabled = false; }
-};
-
 $('salir').onclick = async () => {
-  try { await api.request('/comercial/sesion',{ method: 'DELETE' }); session(false,'Sesión cerrada.'); }
+  try {
+    await api.request('/comercial/sesion',{ method: 'DELETE' });
+    session(false);
+    location.replace('./mis-vehiculos.html');
+  }
   catch (err) { $('aviso').textContent = 'No se pudo confirmar la salida. ' + err.message; }
 };
 $('vista').onchange = () => { start = 0; void refresh(); };
@@ -196,7 +181,6 @@ form.onsubmit = async event => {
 };
 editor.addEventListener('close', () => { form.elements.clave.value = ''; });
 editor.addEventListener('cancel', event => { if (form.querySelector('.primary').disabled) event.preventDefault(); });
-session(false,config.comercial ? '' : 'Administración aún no está habilitada en este entorno.');
 const asignacion = $('asignacion'), propiedad = $('propiedad');
 let unidadEditada;
 async function abrirAsignacion(item) {
@@ -240,3 +224,11 @@ propiedad.onsubmit = async event => {
     $('error-propiedad').textContent = err.message;
   } finally { guardar.disabled = false; }
 };
+
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+api.token = config.comercial ? sessionStorage.getItem(adminKey) : '';
+if (api.token) {
+  session(true);
+  void refresh();
+} else if (config.comercial) location.replace('./mis-vehiculos.html');
+else session(false, 'Administración aún no está habilitada en este entorno.');

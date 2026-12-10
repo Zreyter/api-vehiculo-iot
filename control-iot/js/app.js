@@ -80,6 +80,7 @@ class DrivePage {
     });
     this.api.addEventListener('disconnect', () => {
       $('control-options').hidePopover?.();
+      $('control-modes').hidePopover?.();
       if ($('notice').dataset.tone === 'info') this.show('');
       this.stopModel();
       this.revision++;
@@ -106,23 +107,27 @@ class DrivePage {
   configureMobileOptions() {
     const options = $('control-options');
     if (!options.showPopover) return;
+    const modes = $('control-modes');
     const mobile = matchMedia('(orientation: portrait) and (max-width: 760px), ' +
       '(orientation: landscape) and (max-width: 1100px) and (max-height: 600px), ' +
       '(pointer: coarse) and (max-width: 1200px)');
     const sections = [
-      ['#open-bindings', '.options-buttons'], ['#logout', '.options-buttons'],
-      ['.main-nav', '.options-navigation'], ['#install', '.options-navigation'],
-      ['.site-footer', '.options-navigation'],
+      ['#open-bindings', '#control-options .options-buttons'], ['#logout', '#control-options .options-buttons'],
+      ['.main-nav', '#control-options .options-navigation'], ['#install', '#control-options .options-navigation'],
+      ['.site-footer', '#control-options .options-navigation'],
+      ['.mode-buttons', '.mode-menu-items'],
+      ['.toolbar', '#header-control-status'],
     ].map(([selector, destination]) => {
       const element = document.querySelector(selector);
       const marker = document.createComment('desktop position');
       element.before(marker);
-      return { element, marker, target: options.querySelector(destination) };
+      return { element, marker, target: document.querySelector(destination) };
     });
     const reflow = () => {
       options.hidePopover();
+      modes.hidePopover();
       document.body.toggleAttribute('data-mobile-control', mobile.matches);
-      $('open-control-options').hidden = !mobile.matches;
+      $('open-control-options').hidden = $('open-control-modes').hidden = !mobile.matches;
       for (const { element, marker, target } of sections) {
         if (mobile.matches) target.append(element);
         else marker.after(element);
@@ -131,6 +136,9 @@ class DrivePage {
     mobile.addEventListener('change', reflow);
     reflow();
     $('logout').addEventListener('click', () => options.hidePopover());
+    modes.addEventListener('click', event => {
+      if (event.target.closest('.mode-buttons button')) modes.hidePopover();
+    });
     const video = $('gesture-video');
     video.addEventListener('resize', () => {
       if (video.videoWidth && video.videoHeight) {
@@ -265,10 +273,16 @@ class DrivePage {
     document.querySelectorAll('[data-code]').forEach(button => {
       const code = Number(button.dataset.code);
       button.disabled = !manual || !this.commands?.has(code);
-      button.toggleAttribute('data-active', manual && (pulse === code || active === code));
+      if (code === 6) {
+        const fast = this.modelMotion.travelMultiplier === 1.5;
+        button.setAttribute('aria-pressed', String(fast));
+        button.textContent = fast ? 'Vel. ×1.5' : 'Velocidad';
+        button.toggleAttribute('data-active', fast);
+      } else button.toggleAttribute('data-active', manual && (pulse === code || active === code));
     });
     this.assist?.render();
-
+    const mode = document.querySelector('.mode-buttons button[aria-pressed="true"] strong');
+    $('open-control-modes').textContent = mode?.textContent || 'Modo';
   }
 
   activate(source) {
@@ -340,7 +354,11 @@ class DrivePage {
     if (timed && !code) this.stopModel();
     // Las entradas mantenidas se reflejan desde el mando local.
     // Las secuencias temporizadas de voz conservan la confirmación de la API.
-    if (this.practice.enabled) return this.practice.move(code, options);
+    if (this.practice.enabled) {
+      const result = await this.practice.move(code, options);
+      if (code === 6 && revision === this.revision && !result.cancelado) this.modelMotion.toggleTravelSpeed();
+      return result;
+    }
     const action = actions.find(item => item.code === code);
     const data = { codigo: action.wireCode ?? code, intencion: ++this.intent };
     if (data.codigo === bucketDirections.right && options.duration === undefined) data.mantener = true;
@@ -349,6 +367,8 @@ class DrivePage {
     const result = await this.api.call('entrada', data);
     if (revision !== this.revision || data.intencion !== this.intent || result.cancelado) return result;
     this.lease = result.sesion_activa === true;
+    if (code === 6 && !result.registro_ocupado && !result.requiere_nueva_entrada &&
+        (result.recibida || result.orden_enviada || result.salidas_confirmadas)) this.modelMotion.toggleTravelSpeed();
     if (timed && code && viewRequest === this.modelRequest && !result.registro_ocupado && !result.requiere_nueva_entrada &&
         options.stillWanted?.() !== false && (result.recibida || result.orden_enviada || result.salidas_confirmadas)) {
       this.modelMotion.command(code, options.duration);
@@ -491,7 +511,7 @@ class DrivePage {
   bindInputs() {
     window.addEventListener('keydown', event => {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || !this.api.socket ||
-          event.target.closest?.('input,select,[contenteditable],#control-options button,#open-control-options')) return;
+          event.target.closest?.('input,select,[contenteditable],#control-options button,#control-modes button,#open-control-options,#open-control-modes')) return;
       if ($('key-settings').open && event.target.closest?.('button')) return;
       const action = actions.find(item => this.keys[item.code] === event.code);
       if (!action) return;

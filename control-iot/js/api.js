@@ -5,6 +5,7 @@ const unidad = new URLSearchParams(location.search).get('unidad');
 const personal = config.comercial && unidad !== null;
 export const vehicleId = personal ? Number(unidad) : config.vehicleId;
 export const buyerKey = 'excavadora.comprador:' + new URL(config.api).origin;
+export const adminKey = 'excavadora.administrador:' + new URL(config.api).origin;
 if (personal) {
   for (const link of document.querySelectorAll('.main-nav a[href="./"], .main-nav a[href="./monitor.html"], .main-nav a[href="./gemelo.html"]')) {
     link.search = new URLSearchParams({ unidad });

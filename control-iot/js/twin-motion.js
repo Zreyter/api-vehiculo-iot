@@ -8,7 +8,11 @@ export class TwinMotion {
     this.pose = { x: 0, z: 0, heading: 0, left: 0, right: 0,
       ...Object.fromEntries(Object.entries(joints).map(([k, j]) => [k, j.initial])) };
     this.stop();
+    this.travelMultiplier = 1;
     this.known = false;
+  }
+  toggleTravelSpeed() {
+    this.travelMultiplier = this.travelMultiplier === 1 ? 1.5 : 1;
   }
   stop() { this.code = 0; this.remaining = 0; }
   hold(code) {
@@ -37,7 +41,7 @@ export class TwinMotion {
     const dt = Math.min(delta, .05, this.remaining);
     this.remaining = Math.max(0, this.remaining - Math.min(delta, this.remaining));
     if (!dt || !this.code) { this.stop(); return; }
-    const p = this.pose, v = .045;
+    const p = this.pose, v = .045 * this.travelMultiplier;
     let vl = 0, vr = 0;
     if (this.code === 2) vl = vr = v;
     if (this.code === 3) vl = vr = -v;

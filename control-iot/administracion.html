@@ -20,12 +20,7 @@
   <main class="shell">
     <div class="section-title"><h1>Administración</h1><button type="button" id="salir" hidden>Salir</button></div>
     <p id="aviso" role="status" aria-live="polite"></p>
-    <form id="acceso" class="card admin-form" hidden>
-      <h2>Acceso de administrador</h2>
-      <label>Correo electrónico<input name="correo" type="email" maxlength="254" autocomplete="username" required></label>
-      <label>Contraseña<input name="clave" type="password" maxlength="256" autocomplete="current-password" required></label>
-      <button class="primary">Ingresar</button>
-    </form>
+    <p id="volver-acceso" hidden><a href="./mis-vehiculos.html">Volver al inicio de sesión</a></p>
     <div id="inventario" hidden>
       <section aria-label="Resumen del inventario"><dl id="metricas"></dl></section>
       <section class="card">

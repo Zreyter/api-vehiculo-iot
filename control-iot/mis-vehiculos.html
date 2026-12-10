@@ -18,13 +18,15 @@
   </header>
   <main class="shell">
     <p><a href="./assets/downloads/Mando-IoT-Usuarios-1.11.apk" download>Descargar Mando IoT para Android</a></p>
-    <div class="section-title"><h1>Mis vehículos</h1><button type="button" id="salir" hidden>Cerrar sesión</button></div>
+    <div class="section-title"><h1 id="titulo-pagina">Iniciar sesión</h1><button type="button" id="salir" hidden>Cerrar sesión</button></div>
     <p id="aviso" role="status" aria-live="polite"></p>
     <form id="acceso" class="card admin-form" hidden>
-      <h2>Acceso de comprador</h2>
       <label>Correo electrónico<input name="correo" type="email" maxlength="254" autocomplete="username" required></label>
       <label>Contraseña<input name="clave" type="password" maxlength="256" autocomplete="current-password" required></label>
-      <button class="primary">Ingresar</button>
+      <div class="access-actions">
+        <button type="submit" class="primary">Ingresar</button>
+        <a href="./exhibicion.html">Ir a Exhibición</a>
+      </div>
     </form>
     <div id="unidades" class="unidades-personales"></div>
     <button type="button" id="actualizar" hidden>Actualizar unidades</button>

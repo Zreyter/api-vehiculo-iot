@@ -1,6 +1,6 @@
 import { abrirSecuencias } from './secuencias.js';
 import config from '../config.js';
-import { buyerKey, VehicleApi } from './api.js';
+import { adminKey, buyerKey, VehicleApi } from './api.js';
 
 const api = new VehicleApi();
 const $ = id => document.getElementById(id);
@@ -10,6 +10,7 @@ let version = 0;
 function mostrarSesion(token) {
   version++;
   api.token = token;
+  $('titulo-pagina').textContent = token ? 'Mis vehículos' : 'Iniciar sesión';
   login.hidden = !!token || !config.comercial;
   $('salir').hidden = $('actualizar').hidden = !token;
   $('unidades').replaceChildren();
@@ -62,13 +63,14 @@ login.onsubmit = async event => {
   try {
     const data = await api.post('/comercial/acceso', {correo: login.elements.correo.value, clave: login.elements.clave.value});
     login.elements.clave.value = '';
-    if (data.rol !== 'usuario') {
-      api.token = data.token;
-      await api.request('/comercial/sesion', { method: 'DELETE' });
-      api.token = '';
-      $('aviso').textContent = 'Entra en Administración con tu cuenta de administrador.';
+    if (data.rol === 'admin') {
+      sessionStorage.removeItem(buyerKey);
+      sessionStorage.setItem(adminKey, data.token);
+      location.replace('./administracion.html');
       return;
     }
+    if (data.rol !== 'usuario') throw new Error('Tipo de cuenta no disponible.');
+    sessionStorage.removeItem(adminKey);
     sessionStorage.setItem(buyerKey, data.token);
     mostrarSesion(data.token);
     await actualizar();
@@ -86,6 +88,9 @@ $('salir').onclick = async () => {
 };
 $('actualizar').onclick = actualizar;
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-mostrarSesion(config.comercial ? sessionStorage.getItem(buyerKey) : '');
-if (api.token) void actualizar();
-if (!config.comercial) $('aviso').textContent = 'El acceso de compradores aún no está habilitado en este entorno.';
+if (config.comercial && sessionStorage.getItem(adminKey)) location.replace('./administracion.html');
+else {
+  mostrarSesion(config.comercial ? sessionStorage.getItem(buyerKey) : '');
+  if (api.token) void actualizar();
+  if (!config.comercial) $('aviso').textContent = 'El acceso por cuenta aún no está habilitado en este entorno.';
+}

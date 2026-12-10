@@ -23,6 +23,23 @@ test('retroceso, giro diferencial y separación de orugas', () => {
   m.command(10); m.step(.05); assert.ok(m.pose.heading > 0); assert.ok(m.pose.left < m.pose.right);
   const heading = m.pose.heading; m.command(13); m.step(.05); assert.ok(m.pose.heading < heading);
 });
+test('la velocidad rápida multiplica por 1.5 el desplazamiento y giro del chasis', () => {
+  for (const [code, axis] of [[2, 'x'], [3, 'x'], [10, 'heading'], [13, 'heading']]) {
+    const motion = new TwinMotion();
+    motion.hold(code);
+    motion.step(.025);
+    const normal = motion.pose[axis];
+    motion.toggleTravelSpeed();
+    motion.step(.025);
+    assert.ok(Math.abs(motion.pose[axis] - normal * 2.5) < 1e-10);
+    motion.toggleTravelSpeed();
+    motion.step(.025);
+    assert.ok(Math.abs(motion.pose[axis] - normal * 3.5) < 1e-10);
+    motion.toggleTravelSpeed();
+    motion.reset();
+    assert.equal(motion.travelMultiplier, 1);
+  }
+});
 test('límites articulares y códigos desconocidos', () => {
   const m = new TwinMotion();
   for (const [name, j] of Object.entries(joints)) { m.setJoint(name, 100); assert.equal(m.pose[name], j.max); m.setJoint(name, -100); assert.equal(m.pose[name], j.min); }

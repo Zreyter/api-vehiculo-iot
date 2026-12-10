@@ -2,6 +2,18 @@
 .admin-page .shell { margin-block: 24px; }
 .admin-form, .admin-form label, .admin-tools label { display: grid; gap: .4rem; }
 .admin-form { width: min(100%, 28rem); gap: .9rem; margin: 1rem auto; }
+.access-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.access-actions > * { flex: 1 1 auto; text-align: center; }
+.access-actions a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #bfc6b8;
+  border-radius: 8px;
+  background: #eef2e9;
+  font-weight: 650;
+}
 .admin-form label:has([type="checkbox"]) { display: flex; align-items: center; }
 .admin-form textarea { font: inherit; padding: .6rem; min-height: 5rem; }
 .admin-page dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(125px,1fr)); gap: .5rem; }

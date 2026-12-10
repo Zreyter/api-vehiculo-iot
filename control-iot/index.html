@@ -26,6 +26,8 @@
     </nav>
     <a id="install" class="subtle apk-download" href="./assets/downloads/Mando-IoT-Usuarios-1.11.apk"
       download hidden aria-label="Instalar Mando IoT para Android">Instalar</a>
+    <div id="header-control-status"></div>
+    <button id="open-control-modes" type="button" class="subtle" popovertarget="control-modes" hidden>Modo</button>
     <button id="open-control-options" type="button" class="subtle" popovertarget="control-options" hidden>Opciones</button>
     <button id="stop" type="button" class="danger stop-control" hidden>Detener</button>
   </header>
@@ -209,7 +211,7 @@
         <section class="card actions" aria-labelledby="functions-heading">
           <h2 id="functions-heading">Funciones</h2>
           <div class="button-grid">
-            <button type="button" data-code="7">Luces</button><button type="button" data-code="6">Velocidad</button>
+            <button type="button" data-code="7">Luces</button><button type="button" data-code="6" aria-pressed="false">Velocidad</button>
             <button type="button" data-code="5">Silencio</button><button type="button" data-code="9">Encender</button>
             <button type="button" data-code="14">Apagar</button>
           </div>
@@ -247,6 +249,10 @@
       <div class="options-buttons"></div>
     </div>
     <div class="options-navigation"></div>
+  </div>
+  <div id="control-modes" class="card control-options" popover role="region" aria-label="Modos de control">
+    <div class="mode-menu-items"></div>
+    <button type="button" disabled>Giroscopio (próximamente)</button>
   </div>
   <dialog class="card" id="key-settings" aria-labelledby="key-title">
     <div class="dialog-content">

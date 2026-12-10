@@ -79,6 +79,7 @@ class DrivePage {
       }
     });
     this.api.addEventListener('disconnect', () => {
+      $('control-options').hidePopover?.();
       if ($('notice').dataset.tone === 'info') this.show('');
       this.stopModel();
       this.revision++;
@@ -94,11 +95,49 @@ class DrivePage {
       this.render();
     });
     new AccessForm(this.api, 'iot-control', $('controls'), () => this.load());
+    this.configureMobileOptions();
     this.configureKeys();
     this.bindInputs();
     setInterval(() => void this.heartbeat(), 150);
     setInterval(() => void this.refreshDevice(), 1500);
     this.render();
+  }
+
+  configureMobileOptions() {
+    const options = $('control-options');
+    if (!options.showPopover) return;
+    const mobile = matchMedia('(orientation: portrait) and (max-width: 760px), ' +
+      '(orientation: landscape) and (max-width: 1100px) and (max-height: 600px), ' +
+      '(pointer: coarse) and (max-width: 1200px)');
+    const sections = [
+      ['#open-bindings', '.options-buttons'], ['#logout', '.options-buttons'],
+      ['.console .actions', '.options-controls'], ['.console .demo', '.options-controls'],
+      ['.main-nav', '.options-navigation'], ['#install', '.options-navigation'],
+      ['.site-footer', '.options-navigation'],
+    ].map(([selector, destination]) => {
+      const element = document.querySelector(selector);
+      const marker = document.createComment('desktop position');
+      element.before(marker);
+      return { element, marker, target: options.querySelector(destination) };
+    });
+    const reflow = () => {
+      options.hidePopover();
+      document.body.toggleAttribute('data-mobile-control', mobile.matches);
+      $('open-control-options').hidden = !mobile.matches;
+      for (const { element, marker, target } of sections) {
+        if (mobile.matches) target.append(element);
+        else marker.after(element);
+      }
+    };
+    mobile.addEventListener('change', reflow);
+    reflow();
+    for (const id of ['logout', 'run-demo']) $(id).addEventListener('click', () => options.hidePopover());
+    const video = $('gesture-video');
+    video.addEventListener('resize', () => {
+      if (video.videoWidth && video.videoHeight) {
+        $('gesture-preview').style.setProperty('--camera-ratio', video.videoWidth / video.videoHeight);
+      }
+    });
   }
 
   async load() {
@@ -441,6 +480,7 @@ class DrivePage {
     };
     refresh();
     $('open-bindings').onclick = () => {
+      $('control-options').hidePopover?.();
       if (this.controller.snapshot().armed || this.execution || this.startingDemo || this.assist.cameraActive || this.assist.running) {
         void this.stop();
       }
@@ -452,7 +492,7 @@ class DrivePage {
   bindInputs() {
     window.addEventListener('keydown', event => {
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || !this.api.socket ||
-          event.target.closest?.('input,select,[contenteditable]')) return;
+          event.target.closest?.('input,select,[contenteditable],#control-options button,#open-control-options')) return;
       if ($('key-settings').open && event.target.closest?.('button')) return;
       const action = actions.find(item => this.keys[item.code] === event.code);
       if (!action) return;

@@ -1,0 +1,206 @@
+.gesture-frame { display: contents; }
+
+.control-page[data-mobile-control] {
+  --space: 6px;
+  --gutter: clamp(8px, 2.2vw, 16px);
+}
+
+.control-page[data-mobile-control] .header {
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 4px var(--gutter);
+}
+
+.control-page[data-mobile-control] .header button { min-height: 44px; }
+.control-page[data-mobile-control]:has(#controls:not([hidden])) .page-heading { display: none; }
+
+.control-page[data-mobile-control] #controls {
+  flex: 1 0 0;
+  min-height: min-content;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(128px, 1.35fr) minmax(104px, 1fr);
+  grid-template-areas: "toolbar toolbar" "model model" "vehicle bucket";
+}
+
+.control-page[data-mobile-control] #controls:has(.gesture-card:not([hidden])) {
+  grid-template-rows: auto minmax(132px, 1fr) minmax(110px, .85fr);
+  grid-template-areas: "toolbar toolbar" "camera camera" "model model";
+}
+
+.control-page[data-mobile-control] .toolbar {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.control-page[data-mobile-control] .toolbar-top { display: contents; }
+.control-page[data-mobile-control] .toolbar-heading { min-width: 0; }
+.control-page[data-mobile-control] .toolbar-heading h2,
+.control-page[data-mobile-control] .toolbar-tools > label,
+.control-page[data-mobile-control] .mode-buttons button span,
+.control-page[data-mobile-control] #manual-hint { display: none; }
+.control-page[data-mobile-control] .toolbar-tools { display: block; }
+.control-page[data-mobile-control] #operation-mode {
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 6px;
+  font-size: .78rem;
+  text-overflow: ellipsis;
+}
+
+.control-page[data-mobile-control] .toolbar-heading .status { font-size: .72rem; }
+.control-page[data-mobile-control] .mode-buttons,
+.control-page[data-mobile-control] .mode-feedback { grid-column: 1 / -1; }
+.control-page[data-mobile-control] .mode-feedback:not(:has(#kiwi-status:not(:empty))) { display: none; }
+.control-page[data-mobile-control] .mode-buttons button {
+  min-height: 44px;
+  padding: 4px;
+  text-align: center;
+}
+
+.control-page[data-mobile-control] .stick-grid { display: contents; }
+.control-page[data-mobile-control] .control-model { grid-area: model; }
+.control-page[data-mobile-control] .stick-card:first-child { grid-area: vehicle; }
+.control-page[data-mobile-control] .stick-card:last-child { grid-area: bucket; }
+.control-page[data-mobile-control] #controls:has(.gesture-card:not([hidden])) .stick-card { display: none; }
+.control-page[data-mobile-control] .stick-card { grid-template-rows: auto minmax(0, 1fr); }
+.control-page[data-mobile-control] .stick-label { justify-content: center; }
+.control-page[data-mobile-control] .stick-label > span,
+.control-page[data-mobile-control] .stick-legend { display: none; }
+.control-page[data-mobile-control] .stick {
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
+  font-size: clamp(.75rem, min(16cqh, 16cqw), 1.4rem);
+  line-height: 1;
+}
+
+.control-page[data-mobile-control] .gesture-card {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  place-items: stretch;
+  align-content: stretch;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.control-page[data-mobile-control] .gesture-help {
+  position: relative;
+  z-index: 1;
+  font-size: .76rem;
+}
+
+.control-page[data-mobile-control] .gesture-instructions {
+  position: absolute;
+  inset: 100% 0 auto;
+  max-height: min(5lh, 23dvh);
+  padding: 6px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.control-page[data-mobile-control] .gesture-instructions p + p { margin-top: 4px; }
+
+.control-page[data-mobile-control] .gesture-frame {
+  display: grid;
+  grid-row: 2;
+  place-items: center;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #182c29;
+}
+
+.control-page[data-mobile-control] .gesture-preview {
+  width: min(100cqw, calc(100cqh * var(--camera-ratio, 4 / 3)));
+  height: auto;
+  aspect-ratio: var(--camera-ratio, 4 / 3);
+}
+
+.control-page[data-mobile-control] .gesture-preview video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+.control-page[data-mobile-control] #gesture-status {
+  grid-row: 3;
+  height: 1lh;
+  min-height: 0;
+  overflow: hidden;
+  font-size: .72rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.control-page[data-mobile-control] .connection-strip {
+  padding-block: 2px;
+  font-size: .65rem;
+}
+
+.control-options {
+  display: none;
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + 56px) max(var(--gutter), env(safe-area-inset-right)) auto auto;
+  margin: 0;
+  width: min(440px, calc(100% - 2 * var(--gutter) - env(safe-area-inset-right) - env(safe-area-inset-left)));
+  max-height: calc(100dvh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: 0 8px 28px #162c2533;
+}
+
+.control-options:popover-open,
+.options-controls,
+.options-navigation { display: grid; gap: 8px; }
+.control-page:not(:has(#controls:not([hidden]))) .options-controls { display: none; }
+.options-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.control-page .control-options .actions, .control-page .control-options .demo { padding: 8px; }
+.control-page .control-options .button-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.control-page .control-options h2 { display: block; }
+.control-page .control-options .demo h2 { grid-column: 1 / -1; }
+.control-page .control-options .demo button { grid-row: auto; }
+.control-page .control-options .button-grid button,
+.control-page .control-options .demo button,
+.control-page .control-options .demo select { min-height: 44px; }
+.control-page .control-options .main-nav { width: 100%; flex-wrap: wrap; justify-content: flex-start; }
+.control-page .control-options .main-nav a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: .8rem;
+}
+.control-options .apk-download { justify-self: start; }
+.control-page .control-options .site-footer { width: 100%; flex-wrap: wrap; }
+
+@media (orientation: portrait) and (max-height: 540px) {
+  .control-page[data-mobile-control] { --space: 4px; }
+  .control-page[data-mobile-control] #controls { grid-template-rows: auto minmax(112px, 1.35fr) minmax(96px, 1fr); }
+  .control-page[data-mobile-control] #controls:has(.gesture-card:not([hidden])) {
+    grid-template-rows: auto minmax(116px, 1fr) minmax(96px, .85fr);
+  }
+}
+
+@media (orientation: landscape) {
+  .control-page[data-mobile-control] #controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(88px, 1fr);
+    grid-template-areas: "toolbar toolbar toolbar" "vehicle model bucket";
+  }
+
+  .control-page[data-mobile-control] #controls:has(.gesture-card:not([hidden])) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(100px, 1fr);
+    grid-template-areas: "toolbar toolbar" "camera model";
+  }
+
+  .control-page[data-mobile-control] .toolbar {
+    grid-template-columns: auto minmax(110px, .75fr) minmax(0, 1.5fr);
+  }
+
+  .control-page[data-mobile-control] .mode-buttons { grid-column: auto; }
+}

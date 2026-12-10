@@ -1,20 +1,11 @@
 import { abrirSecuencias } from './secuencias.js';
 import config from '../config.js';
-import { adminKey, buyerKey, VehicleApi } from './api.js';
+import { buyerKey, VehicleApi } from './api.js';
 
 const api = new VehicleApi();
 const $ = id => document.getElementById(id);
-const login = $('acceso');
 let version = 0;
-
-function mostrarSesion(token) {
-  version++;
-  api.token = token;
-  $('titulo-pagina').textContent = token ? 'Mis vehículos' : 'Iniciar sesión';
-  login.hidden = !!token || !config.comercial;
-  $('salir').hidden = $('actualizar').hidden = !token;
-  $('unidades').replaceChildren();
-}
+const volver = () => location.replace('./iniciar-sesion.html');
 
 function tarjeta(unidad) {
   const card = document.createElement('article');
@@ -50,47 +41,28 @@ async function actualizar() {
     if (actual !== version) return;
     if (err.status === 401 || err.status === 403) {
       sessionStorage.removeItem(buyerKey);
-      mostrarSesion('');
+      volver();
+      return;
     }
     $('aviso').textContent = err.message;
   }
 }
 
-login.onsubmit = async event => {
-  event.preventDefault();
-  const submit = login.querySelector('button');
-  submit.disabled = true;
-  try {
-    const data = await api.post('/comercial/acceso', {correo: login.elements.correo.value, clave: login.elements.clave.value});
-    login.elements.clave.value = '';
-    if (data.rol === 'admin') {
-      sessionStorage.removeItem(buyerKey);
-      sessionStorage.setItem(adminKey, data.token);
-      location.replace('./administracion.html');
-      return;
-    }
-    if (data.rol !== 'usuario') throw new Error('Tipo de cuenta no disponible.');
-    sessionStorage.removeItem(adminKey);
-    sessionStorage.setItem(buyerKey, data.token);
-    mostrarSesion(data.token);
-    await actualizar();
-  } catch (err) { $('aviso').textContent = err.message; }
-  finally { submit.disabled = false; }
-};
-
 $('salir').onclick = async () => {
+  $('salir').disabled = true;
   try {
     await api.request('/comercial/sesion', { method: 'DELETE' });
     sessionStorage.removeItem(buyerKey);
-    mostrarSesion('');
-    $('aviso').textContent = 'Sesión cerrada.';
-  } catch (err) { $('aviso').textContent = err.message; }
+    volver();
+  } catch (err) {
+    $('aviso').textContent = err.message;
+    $('salir').disabled = false;
+  }
 };
 $('actualizar').onclick = actualizar;
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-if (config.comercial && sessionStorage.getItem(adminKey)) location.replace('./administracion.html');
-else {
-  mostrarSesion(config.comercial ? sessionStorage.getItem(buyerKey) : '');
-  if (api.token) void actualizar();
-  if (!config.comercial) $('aviso').textContent = 'El acceso por cuenta aún no está habilitado en este entorno.';
-}
+api.token = config.comercial ? sessionStorage.getItem(buyerKey) : '';
+if (api.token) {
+  $('salir').hidden = $('actualizar').hidden = false;
+  void actualizar();
+} else volver();

@@ -145,7 +145,7 @@ $('salir').onclick = async () => {
   try {
     await api.request('/comercial/sesion',{ method: 'DELETE' });
     session(false);
-    location.replace('./mis-vehiculos.html');
+    location.replace('./iniciar-sesion.html');
   }
   catch (err) { $('aviso').textContent = 'No se pudo confirmar la salida. ' + err.message; }
 };
@@ -230,5 +230,5 @@ api.token = config.comercial ? sessionStorage.getItem(adminKey) : '';
 if (api.token) {
   session(true);
   void refresh();
-} else if (config.comercial) location.replace('./mis-vehiculos.html');
+} else if (config.comercial) location.replace('./iniciar-sesion.html');
 else session(false, 'Administración aún no está habilitada en este entorno.');

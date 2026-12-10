@@ -2,11 +2,14 @@
 .admin-page .shell { margin-block: 24px; }
 .admin-form, .admin-form label, .admin-tools label { display: grid; gap: .4rem; }
 .admin-form { width: min(100%, 28rem); gap: .9rem; margin: 1rem auto; }
-.access-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
-.access-actions > * { flex: 1 1 auto; text-align: center; }
+.access-panel { display: grid; gap: 1rem; width: min(100%, 28rem); margin-inline: auto; }
+.access-panel h1, .access-panel p, .access-panel .admin-form { margin: 0; }
+.access-panel p:empty { display: none; }
+.access-panel > a { justify-self: start; text-decoration: underline; }
 .access-actions a {
   display: grid;
   place-items: center;
+  text-align: center;
   min-height: 44px;
   padding: 7px 12px;
   border: 1px solid #bfc6b8;

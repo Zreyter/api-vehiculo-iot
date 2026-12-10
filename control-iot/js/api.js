@@ -11,7 +11,6 @@ if (personal) {
     link.search = new URLSearchParams({ unidad });
   }
 }
-for (const link of document.querySelectorAll('[data-comercial]')) link.hidden = !config.comercial;
 const tokenKey = 'excavadora.access:' + new URL(config.api).origin;
 
 function readCode(storage) {
@@ -147,7 +146,7 @@ export class VehicleApi extends EventTarget {
 export class AccessForm {
   accesoComprador(api, role, content, onConnect) {
     const token = sessionStorage.getItem(buyerKey);
-    const volver = () => location.replace('./mis-vehiculos.html');
+    const volver = () => location.replace('./iniciar-sesion.html');
     if (!token || !Number.isSafeInteger(vehicleId) || vehicleId <= 0) {
       volver();
       return;
@@ -218,7 +217,7 @@ export class AccessForm {
     const form = document.querySelector('#login');
     if (config.comercial && !personal) {
       form.hidden = true;
-      location.replace('./mis-vehiculos.html');
+      location.replace('./iniciar-sesion.html');
       return;
     }
     if (personal) {

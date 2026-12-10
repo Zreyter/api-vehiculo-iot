@@ -37,7 +37,9 @@ class DrivePage {
         this.render();
       },
       fault: error => { this.show(error.message); void this.stop(); },
-      notice: message => this.show(message),
+      notice: message => {
+        if (message || $('notice').dataset.tone !== 'info') this.show(message);
+      },
     });
     const inputs = { enabled: () => this.controller.snapshot().armed && !this.assist?.cameraActive,
       press: (code, source) => this.press(code, source),
@@ -77,6 +79,7 @@ class DrivePage {
       }
     });
     this.api.addEventListener('disconnect', () => {
+      if ($('notice').dataset.tone === 'info') this.show('');
       this.stopModel();
       this.revision++;
       this.practice.clear();
@@ -161,7 +164,13 @@ class DrivePage {
     }
   }
 
-  show(message) { $('notice').textContent = message || ''; }
+  show(message, tone = 'error') {
+    const notice = $('notice');
+    if (message && tone === 'info') notice.dataset.tone = tone;
+    else delete notice.dataset.tone;
+    const text = message || '';
+    if (notice.textContent !== text) notice.textContent = text;
+  }
 
   finishDemo(detail) {
     this.stopModel();
@@ -308,8 +317,11 @@ class DrivePage {
     }
     this.cameraOrder = code && this.assist.camera.stream ? result : null;
     if (this.assist.camera.stream) this.assist.renderCameraMovement();
-    if (result.orden_enviada) this.show(code === 0 ? 'Parada enviada por WebSocket' : 'Orden enviada por WebSocket');
-    else if (code && result.recibida) this.show('Orden recibida por la API. ' + (result.mensaje || ''));
+    if (result.orden_enviada) {
+      this.show(code === 0 ? 'Parada enviada por WebSocket' : 'Orden enviada por WebSocket', 'info');
+    } else if (code && result.recibida) {
+      this.show(('Orden recibida por la API. ' + (result.mensaje || '')).trim(), 'info');
+    }
     return result;
   }
 
@@ -340,7 +352,7 @@ class DrivePage {
         if (cancel) jobs.push(this.api.call('demo_cancelar'));
       }
       for (const result of await Promise.all(jobs)) {
-        if (result.orden_enviada) this.show('Parada enviada por WebSocket');
+        if (result.orden_enviada) this.show('Parada enviada por WebSocket', 'info');
         else if (result.salidas_confirmadas === false) this.show(result.mensaje);
       }
     } catch (error) { if (this.api.socket) this.show(error.message); }

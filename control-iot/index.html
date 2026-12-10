@@ -213,8 +213,10 @@
         <button type="button" class="primary" id="run-demo">Ejecutar</button>
       </section>
     </section>
-    <p id="receipt" role="status" hidden></p>
-    <p id="notice" class="notice" aria-live="polite"></p>
+    <div class="control-feedback">
+      <p id="receipt" role="status" hidden></p>
+      <p id="notice" class="notice" aria-live="polite"></p>
+    </div>
   </main>
   <aside class="connection-strip d-flex flex-wrap gap-2" aria-label="Conectividad">
     <span>WebSocket WSS · <b id="ws-health">Desconectado</b></span>

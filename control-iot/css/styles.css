@@ -399,15 +399,19 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
 .control-page .demo { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .control-page .demo h2 { grid-column: 1 / -1; }
 .control-page .demo select { min-width: 0; text-overflow: ellipsis; }
-.control-page .shell > .notice {
-  margin: 0;
-  min-height: 1lh;
-  max-height: 3lh;
-  overflow: auto;
+.control-feedback {
+  flex: none;
   overflow-wrap: anywhere;
   font-size: clamp(.76rem, 2.5vw, .93rem);
 }
-.control-page .shell > .notice:empty { display: none; }
+.control-feedback > p { margin: 0; min-height: 0; }
+.control-feedback .notice[data-tone="info"] { color: var(--muted); }
+.control-feedback:not(:has(p:not([hidden]):not(:empty))) { display: none; }
+.control-page .shell:has(.console:not([hidden])) > .control-feedback {
+  display: block;
+  block-size: 2lh;
+  overflow: auto;
+}
 .control-page dialog {
   color: inherit;
   width: min(440px, calc(100% - 2 * var(--gutter)));
@@ -611,9 +615,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
   display: flex;
   flex-direction: column;
 }
-.control-page .shell > .page-heading,
-.control-page .shell > #receipt,
-.control-page .shell > .notice { flex: none; }
+.control-page .shell > .page-heading { flex: none; }
 .control-page .console {
   flex: 1;
   min-height: 0;
@@ -622,7 +624,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
 .control-page .console:has(.gesture-card:not([hidden])) {
   grid-template-rows: auto minmax(0, .8fr) minmax(0, 1fr) auto auto;
 }
-.control-page #receipt { overflow-wrap: anywhere; }
 .control-page .toolbar-tools { min-width: 0; }
 .control-page .toolbar-tools select { min-width: 0; }
 .control-page .stick { min-height: 0; user-select: none; -webkit-user-select: none; }
@@ -710,7 +711,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
   .control-page .site-footer { font-size: .6rem; flex-wrap: nowrap; }
   .control-page .site-footer a { flex-basis: 28px; height: 24px; }
   .control-page .site-footer img { height: 18px; }
-  .control-page #receipt, .control-page .shell > .notice { font-size: .7rem; line-height: 1.2; }
+  .control-page #receipt, .control-feedback { font-size: .7rem; line-height: 1.2; }
   .control-page .console:has(.gesture-card:not([hidden])) {
     grid-template-columns: minmax(0, 1fr) minmax(210px, .95fr) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto auto;

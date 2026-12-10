@@ -14,7 +14,7 @@ test('avanza por delta y se detiene por vencimiento sin STOP', () => {
   a.command(2, 400); b.command(2, 400);
   for (let i = 0; i < 40; i++) a.step(.01);
   for (let i = 0; i < 20; i++) b.step(.02);
-  assert.ok(Math.abs(a.pose.x - .018) < 1e-10);
+  assert.ok(Math.abs(a.pose.x - .027) < 1e-10);
   assert.ok(Math.abs(a.pose.x - b.pose.x) < 1e-10);
   const end = a.pose.x; a.step(1); assert.equal(a.pose.x, end); assert.equal(a.code, 0);
 });
@@ -49,7 +49,7 @@ test('límites articulares y códigos desconocidos', () => {
 });
 test('una pausa larga no acumula desplazamiento y STOP es inmediato', () => {
   const m = new TwinMotion(); m.command(2, 20000); m.step(20);
-  assert.ok(m.pose.x <= .045 * .05); assert.equal(m.code, 0);
+  assert.ok(m.pose.x <= .0675 * .05); assert.equal(m.code, 0);
   m.command(3); m.stop(); const x = m.pose.x; m.step(.05); assert.equal(m.pose.x, x);
 });
 test('REAL no anima una solicitud ni un snapshot de estado', () => {

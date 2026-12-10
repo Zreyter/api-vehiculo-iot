@@ -1,5 +1,6 @@
 import { joints, modelSpec, motionCodes } from './twin-config.js';
 
+const baseTravelSpeed = .0675; // Metros por segundo.
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /** Estado cinemático estimado. Sin transporte, DOM ni dependencia de Three.js. */
 export class TwinMotion {
@@ -41,7 +42,7 @@ export class TwinMotion {
     const dt = Math.min(delta, .05, this.remaining);
     this.remaining = Math.max(0, this.remaining - Math.min(delta, this.remaining));
     if (!dt || !this.code) { this.stop(); return; }
-    const p = this.pose, v = .045 * this.travelMultiplier;
+    const p = this.pose, v = baseTravelSpeed * this.travelMultiplier;
     let vl = 0, vr = 0;
     if (this.code === 2) vl = vr = v;
     if (this.code === 3) vl = vr = -v;

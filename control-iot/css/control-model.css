@@ -15,9 +15,9 @@
 .control-model-viewport { position: absolute; inset: 0; }
 .control-model-viewport canvas { display: block; touch-action: none; }
 
-.control-model p {
+.control-model p,
+.control-model-speed {
   position: absolute;
-  inset: auto 8px 7px;
   width: fit-content;
   max-width: calc(100% - 16px);
   margin: 0;
@@ -27,6 +27,9 @@
   font-size: .72rem;
   pointer-events: none;
 }
+
+.control-model p { inset: auto 8px 7px; }
+.control-model-speed { inset: 5px auto auto 5px; }
 
 .control-model button {
   position: absolute;

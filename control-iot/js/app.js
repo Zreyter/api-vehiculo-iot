@@ -270,13 +270,16 @@ class DrivePage {
     $('run-demo').textContent = this.execution ? 'Cancelar' : 'Ejecutar';
     $('demo').disabled = this.busy || !!this.execution;
     for (const stick of this.sticks || []) stick.element.setAttribute('aria-disabled', String(!manual));
+    const multiplier = this.modelMotion.travelMultiplier;
+    const speed = $('control-model-speed');
+    const speedLabel = `×${multiplier}`;
+    if (speed.value !== speedLabel) speed.value = speedLabel;
     document.querySelectorAll('[data-code]').forEach(button => {
       const code = Number(button.dataset.code);
       button.disabled = !manual || !this.commands?.has(code);
       if (code === 6) {
-        const fast = this.modelMotion.travelMultiplier === 1.5;
+        const fast = multiplier !== 1;
         button.setAttribute('aria-pressed', String(fast));
-        button.textContent = fast ? 'Vel. ×1.5' : 'Velocidad';
         button.toggleAttribute('data-active', fast);
       } else button.toggleAttribute('data-active', manual && (pulse === code || active === code));
     });

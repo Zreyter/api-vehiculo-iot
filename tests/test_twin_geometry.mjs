@@ -3,8 +3,33 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 register('./three-loader.mjs', import.meta.url);
 const { createExcavator } = await import('../control-iot/js/twin-model.js');
+const { TwinViewer } = await import('../control-iot/js/twin-viewer.js');
 const { Box3, Vector3 } = await import('../control-iot/vendor/three/three.module.min.js');
 const { TwinMotion } = await import('../control-iot/js/twin-motion.js');
+
+test('la cámara se mantiene detrás del chasis y conserva el zoom al seguir un giro', () => {
+  const viewer = Object.create(TwinViewer.prototype);
+  viewer.motion = new TwinMotion();
+  viewer.camera = { position: new Vector3() };
+  viewer.controls = { target: new Vector3() };
+  viewer.updateRearCamera(0, true);
+  const { position } = viewer.camera;
+  const { target } = viewer.controls;
+  assert.ok(position.x < target.x);
+  const distance = position.distanceTo(target);
+  position.sub(target).multiplyScalar(1.3).add(target);
+
+  Object.assign(viewer.motion.pose, { x: .7, z: -.4, heading: Math.PI / 2, turret: -1 });
+  viewer.updateRearCamera(.016);
+  assert.ok(viewer.followHeading > 0 && viewer.followHeading < Math.PI / 2);
+  for (let frame = 0; frame < 120; frame++) viewer.updateRearCamera(1 / 60);
+  assert.ok(Math.abs(position.x - .7) < 1e-6);
+  assert.ok(position.z > viewer.motion.pose.z);
+  assert.ok(Math.abs(position.distanceTo(target) - distance * 1.3) < 1e-6);
+
+  viewer.updateRearCamera(0, true);
+  assert.ok(Math.abs(position.distanceTo(target) - distance) < 1e-6);
+});
 
 test('el largo neutro mide 0.20 m y la jerarquía conserva sus pivotes', () => {
   const { root, nodes } = createExcavator();

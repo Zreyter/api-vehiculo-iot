@@ -168,7 +168,7 @@ class DrivePage {
       const { TwinViewer } = await import('./twin-viewer.js');
       if (this.pageClosed) return;
       const viewer = this.modelViewer = new TwinViewer($('control-model-viewport'), this.modelMotion, undefined, { followVehicle: true });
-      reset.onclick = () => viewer.view('perspective');
+      reset.onclick = () => viewer.view('rear');
       viewer.onRendered = () => {
         status.textContent = 'Pose estimada';
         reset.hidden = false;

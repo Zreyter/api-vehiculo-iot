@@ -401,7 +401,15 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
   gap: 5px;
   margin: 0;
 }
-.control-page .button-grid button { min-width: 0; padding-inline: 4px; }
+.control-page .button-grid button { display: grid; place-items: center; min-width: 0; padding-inline: 4px; }
+.control-page .button-grid svg {
+  max-width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .control-page .demo { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .control-page .demo h2 { grid-column: 1 / -1; }
 .control-page .demo select { min-width: 0; text-overflow: ellipsis; }
@@ -503,7 +511,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .84rem; }
     padding: 3px;
     font-size: clamp(.69rem, 2.75vw, .9rem);
   }
-  .control-page .button-grid { grid-template-columns: .82fr 1.15fr .83fr 1.14fr 1.06fr; gap: 4px; }
+  .control-page .button-grid { gap: 4px; }
   .control-page .stick-legend { font-size: .67rem; min-height: 2.9em; align-content: center; }
 }
 

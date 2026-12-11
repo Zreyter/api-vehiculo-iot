@@ -1,4 +1,8 @@
-# Excavadora IoT 2.0.5
+# Excavadora IoT 2.0.6
+
+## Versión 2.0.6 · Brazo y pala coordinados
+
+En el modelo 3D de **Control** y **Gemelo 3D**, **Agarrar** eleva el brazo, recoge el antebrazo y cierra el cucharón; **Soltar** devuelve el brazo y el antebrazo a su pose inicial y abre el cucharón. Al liberar el mando o pulsar STOP se detiene todo el conjunto. Consulta [cambios y validación](docs/RELEASE-2.0.6.md).
 
 ## Práctica 5.4 · Gemelo digital en desarrollo
 

@@ -11,6 +11,11 @@ export const joints = Object.freeze({
   stick: { min: -1.8, max: -.35, initial: -1.38, speed: .6 },
   bucket: { min: -.55, max: 1.0, initial: .0, speed: .9 },
 });
+/** Poses visuales estimadas para recoger y soltar con todo el conjunto articulado. */
+export const armPoses = Object.freeze({
+  11: Object.freeze({ boom: 1.05, stick: joints.stick.min, bucket: joints.bucket.min }),
+  12: Object.freeze({ boom: joints.boom.initial, stick: joints.stick.initial, bucket: joints.bucket.max }),
+});
 /** Códigos del controlador existente. No se inventan órdenes para brazo/antebrazo. */
 export const motionCodes = Object.freeze([1, 2, 3, 4, 10, 11, 12, 13]);
 export const codeNames = Object.freeze({

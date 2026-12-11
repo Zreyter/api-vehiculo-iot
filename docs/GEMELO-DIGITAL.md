@@ -64,10 +64,12 @@ La geometría original se construye con grupos Three.js equivalentes a una jerar
 | Código 1 / 4 | Giro de plataforma/pala izquierda / derecha: asociación visual provisional. |
 | Código 2 / 3 | Avanzar / retroceder. |
 | Código 10 / 13 | Girar vehículo izquierda / derecha. |
-| Código 11 / 12 | Agarrar / soltar, representado provisionalmente con la articulación del cucharón. |
+| Código 11 / 12 | Agarrar / soltar con brazo, antebrazo y cucharón coordinados: agarrar eleva el brazo, recoge el antebrazo y cierra el cucharón; soltar devuelve el brazo y el antebrazo a su pose inicial y abre el cucharón. |
 | Otros códigos | Se conservan en el control existente; no se inventan órdenes para subir brazo o antebrazo. |
 
 Los pivotes están en los extremos locales de las piezas, no en su centro geométrico. Se integra con delta de tiempo, limitado a 50 ms. Cada movimiento tiene vencimiento local de hasta un segundo y se renueva con nuevas entradas/eventos. Una pausa del navegador no acumula desplazamiento. La altura del suelo, posibles colisiones y la correspondencia mecánica con el juguete requieren revisión visual y calibración.
+
+El modelo del apartado **Control** y el visor **Gemelo 3D** comparten este movimiento articulado. Cada unión se acerca gradualmente a la pose de agarrar o soltar, con su velocidad y límites propios, sin saltar de posición al cambiar de orden. Liberar el mando o pulsar STOP detiene las tres articulaciones en su pose actual. Los deslizadores del gemelo conservan el ajuste individual. Estas poses son estimaciones visuales; los códigos enviados a la API y al vehículo físico se conservan.
 
 ## REAL y evidencia
 

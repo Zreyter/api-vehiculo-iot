@@ -47,6 +47,60 @@ test('límites articulares y códigos desconocidos', () => {
   m.command(4); m.step(.05); assert.ok(Math.abs(m.pose.turret) < 1e-9);
   assert.equal(m.command(99), false); assert.equal(m.command(11, NaN), false); assert.equal(m.setJoint('boom', NaN), false);
 });
+test('agarrar y soltar articulan el brazo, antebrazo y cucharón en sentidos opuestos', () => {
+  const m = new TwinMotion(), initial = { ...m.pose };
+  m.hold(11); m.step(.05);
+  assert.ok(m.pose.boom > initial.boom, 'Agarrar debe elevar el brazo');
+  assert.ok(m.pose.stick < initial.stick, 'Agarrar debe recoger el antebrazo');
+  assert.ok(m.pose.bucket < initial.bucket, 'Agarrar debe cerrar el cucharón');
+  const grasp = { ...m.pose };
+  m.hold(12);
+  assert.deepEqual(m.pose, grasp, 'Cambiar de orden no debe saltar de pose');
+  m.step(.02);
+  assert.ok(m.pose.boom < grasp.boom, 'Soltar debe bajar el brazo');
+  assert.ok(m.pose.stick > grasp.stick, 'Soltar debe desplegar el antebrazo');
+  assert.ok(m.pose.bucket > grasp.bucket, 'Soltar debe abrir el cucharón');
+  for (const name of ['x', 'z', 'heading', 'left', 'right', 'turret']) assert.equal(m.pose[name], initial[name]);
+});
+test('STOP y el vencimiento detienen todas las articulaciones sin completar la pose', () => {
+  for (const code of [11, 12]) {
+    const m = new TwinMotion();
+    m.hold(11);
+    for (let i = 0; i < 5; i++) m.step(.05);
+    m.hold(code); m.step(.05); m.stop();
+    const stopped = { ...m.pose };
+    m.step(.05); assert.deepEqual(m.pose, stopped);
+    m.command(code, 100);
+    m.step(.05); m.step(.05);
+    const expired = { ...m.pose };
+    m.step(.05); assert.deepEqual(m.pose, expired); assert.equal(m.code, 0);
+  }
+});
+test('la articulación coordinada respeta límites, tiempo y una pose estable al mantener la orden', () => {
+  const a = new TwinMotion(), b = new TwinMotion();
+  for (const code of [11, 12]) {
+    a.hold(code); b.hold(code);
+    for (let i = 0; i < 40; i++) a.step(.01);
+    for (let i = 0; i < 20; i++) b.step(.02);
+    for (const name of ['boom', 'stick', 'bucket']) assert.ok(Math.abs(a.pose[name] - b.pose[name]) < 1e-10);
+    for (let i = 0; i < 100; i++) a.step(.05);
+    const end = { ...a.pose };
+    for (let i = 0; i < 100; i++) a.step(.05);
+    assert.deepEqual(a.pose, end, 'Mantener la orden no debe sobrepasar la pose final');
+    for (const [name, j] of Object.entries(joints)) assert.ok(a.pose[name] >= j.min && a.pose[name] <= j.max);
+    b.pose = { ...a.pose };
+  }
+  assert.equal(a.pose.boom, joints.boom.initial);
+  assert.equal(a.pose.stick, joints.stick.initial);
+  assert.equal(a.pose.bucket, joints.bucket.max);
+});
+test('los ajustes individuales del gemelo no arrastran las demás articulaciones', () => {
+  const m = new TwinMotion(), initial = { ...m.pose };
+  m.setJoint('bucket', .3);
+  assert.equal(m.pose.boom, initial.boom); assert.equal(m.pose.stick, initial.stick);
+  m.setJoint('boom', .8);
+  assert.equal(m.pose.bucket, .3); assert.equal(m.pose.stick, initial.stick);
+});
 test('una pausa larga no acumula desplazamiento y STOP es inmediato', () => {
   const m = new TwinMotion(); m.command(2, 20000); m.step(20);
   assert.ok(m.pose.x <= .0675 * .05); assert.equal(m.code, 0);
@@ -83,6 +137,9 @@ test('una trama renueva el plazo y el registro posterior no duplica la animació
   const { motion, sync } = live();
   const frame = { tipo: 'trama_dispositivo', id_vehiculo: 1, direccion: 'api → esp8266', marca_temporal: new Date(now).toISOString(), trama: { tipo: 'orden', codigo: 11, ttl_ms: 800, seq: 1 } };
   assert.equal(sync.receive(frame), true); motion.step(.05); const remaining = motion.remaining;
+  assert.ok(motion.pose.boom > joints.boom.initial);
+  assert.ok(motion.pose.stick < joints.stick.initial);
+  assert.ok(motion.pose.bucket < joints.bucket.initial);
   assert.equal(sync.receive({ ...frame, marca_temporal: new Date(now + 100).toISOString(), trama: { tipo: 'latido', ttl_ms: 800 } }), true);
   assert.ok(motion.remaining > remaining);
   assert.equal(sync.receive(event(11, { tipo: 'movimiento_individual', marca_temporal: new Date(now + 200).toISOString() })), false);

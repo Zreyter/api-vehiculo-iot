@@ -1,4 +1,4 @@
-import { joints, modelSpec, motionCodes } from './twin-config.js';
+import { armPoses, joints, modelSpec, motionCodes } from './twin-config.js';
 
 const baseTravelSpeed = .0675; // Metros por segundo.
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -56,7 +56,13 @@ export class TwinMotion {
     p.left += vl * dt;
     p.right += vr * dt;
     if (this.code === 1 || this.code === 4) this.setJoint('turret', p.turret + joints.turret.speed * (this.code === 1 ? 1 : -1) * dt);
-    if (this.code === 11 || this.code === 12) this.setJoint('bucket', p.bucket + joints.bucket.speed * (this.code === 11 ? -1 : 1) * dt);
+    const armPose = armPoses[this.code];
+    if (armPose) {
+      for (const [name, target] of Object.entries(armPose)) {
+        const travel = joints[name].speed * dt;
+        this.setJoint(name, p[name] + clamp(target - p[name], -travel, travel));
+      }
+    }
     if (!this.remaining) this.stop();
   }
 }

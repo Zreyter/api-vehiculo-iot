@@ -15,9 +15,10 @@ export class TwinMotion {
   toggleTravelSpeed() {
     this.travelMultiplier = this.travelMultiplier === 1 ? 1.5 : 1;
   }
-  stop() { this.code = 0; this.remaining = 0; }
+  stop() { this.code = 0; this.remaining = 0; this.armTarget = 0; }
   hold(code) {
     if (!motionCodes.includes(code)) return false;
+    if (code !== this.code) this.armTarget = code;
     this.code = code;
     this.remaining = Infinity;
     return true;
@@ -25,6 +26,7 @@ export class TwinMotion {
   command(code, milliseconds = 500) {
     if (code === 0) { this.stop(); return true; }
     if (!motionCodes.includes(code) || !Number.isFinite(milliseconds) || milliseconds <= 0) return false;
+    if (code !== this.code) this.armTarget = code;
     this.code = code;
     // Plazo local incluso cuando el servidor describe una orden mantenida.
     this.remaining = clamp(milliseconds / 1000, .01, 1);
@@ -35,6 +37,22 @@ export class TwinMotion {
     if (!j || !Number.isFinite(angle)) return false;
     this.pose[name] = clamp(angle, j.min, j.max);
     return true;
+  }
+  stepArm(delta) {
+    while (delta > 0) {
+      const target = armPoses[this.armTarget];
+      const entries = Object.entries(target);
+      const duration = Math.max(...entries.map(([name, angle]) => Math.abs(angle - this.pose[name]) / joints[name].speed));
+      const dt = Math.min(delta, duration);
+      for (const [name, angle] of entries) {
+        const travel = joints[name].speed * dt;
+        this.setJoint(name, duration <= delta ? angle : this.pose[name] + clamp(angle - this.pose[name], -travel, travel));
+      }
+      if (duration > delta) return;
+      // Conserva la orden recibida; solo invierte el recorrido de la animación.
+      this.armTarget = this.armTarget === 11 ? 12 : 11;
+      delta -= dt;
+    }
   }
   step(delta) {
     if (!Number.isFinite(delta) || delta <= 0) return;
@@ -56,13 +74,7 @@ export class TwinMotion {
     p.left += vl * dt;
     p.right += vr * dt;
     if (this.code === 1 || this.code === 4) this.setJoint('turret', p.turret + joints.turret.speed * (this.code === 1 ? 1 : -1) * dt);
-    const armPose = armPoses[this.code];
-    if (armPose) {
-      for (const [name, target] of Object.entries(armPose)) {
-        const travel = joints[name].speed * dt;
-        this.setJoint(name, p[name] + clamp(target - p[name], -travel, travel));
-      }
-    }
+    if (armPoses[this.code]) this.stepArm(dt);
     if (!this.remaining) this.stop();
   }
 }

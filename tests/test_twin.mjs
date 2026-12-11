@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { TwinMotion } from '../control-iot/js/twin-motion.js';
 import { TwinSync } from '../control-iot/js/twin-sync.js';
-import { joints } from '../control-iot/js/twin-config.js';
+import { armPoses, joints } from '../control-iot/js/twin-config.js';
 
 const now = Date.parse('2026-12-09T18:00:00Z');
 const event = (code, extra = {}) => ({ tipo: 'orden_sin_envio', codigo: code, id_vehiculo: 1,
@@ -76,23 +76,58 @@ test('STOP y el vencimiento detienen todas las articulaciones sin completar la p
     m.step(.05); assert.deepEqual(m.pose, expired); assert.equal(m.code, 0);
   }
 });
-test('la articulación coordinada respeta límites, tiempo y una pose estable al mantener la orden', () => {
+test('la articulación en bucle respeta límites y tiempo durante varios cambios de sentido', () => {
   const a = new TwinMotion(), b = new TwinMotion();
   for (const code of [11, 12]) {
     a.hold(code); b.hold(code);
-    for (let i = 0; i < 40; i++) a.step(.01);
-    for (let i = 0; i < 20; i++) b.step(.02);
+    for (let i = 0; i < 1000; i++) {
+      a.step(.01);
+      for (const [name, j] of Object.entries(joints)) assert.ok(a.pose[name] >= j.min && a.pose[name] <= j.max);
+    }
+    for (let i = 0; i < 500; i++) b.step(.02);
     for (const name of ['boom', 'stick', 'bucket']) assert.ok(Math.abs(a.pose[name] - b.pose[name]) < 1e-10);
-    for (let i = 0; i < 100; i++) a.step(.05);
-    const end = { ...a.pose };
-    for (let i = 0; i < 100; i++) a.step(.05);
-    assert.deepEqual(a.pose, end, 'Mantener la orden no debe sobrepasar la pose final');
-    for (const [name, j] of Object.entries(joints)) assert.ok(a.pose[name] >= j.min && a.pose[name] <= j.max);
-    b.pose = { ...a.pose };
+    assert.equal(a.code, code, 'El bucle visual no debe cambiar la orden de control');
   }
-  assert.equal(a.pose.boom, joints.boom.initial);
-  assert.equal(a.pose.stick, joints.stick.initial);
-  assert.equal(a.pose.bucket, joints.bucket.max);
+});
+test('al llegar arriba baja y al llegar abajo sube sin una nueva orden', () => {
+  for (const code of [11, 12]) {
+    const m = new TwinMotion();
+    Object.assign(m.pose, armPoses[code === 11 ? 12 : 11]);
+    m.hold(code);
+    for (let cycle = 0; cycle < 3; cycle++) {
+      for (let i = 0; i < 36; i++) m.step(.05);
+      for (const [name, angle] of Object.entries(armPoses[code])) assert.ok(Math.abs(m.pose[name] - angle) < 1e-10);
+      const end = { ...m.pose };
+      m.step(.01);
+      assert.ok(code === 11 ? m.pose.boom < end.boom : m.pose.boom > end.boom);
+      for (let i = 0; i < 35; i++) m.step(.05);
+      m.step(.04);
+      for (const [name, angle] of Object.entries(armPoses[code === 11 ? 12 : 11])) assert.ok(Math.abs(m.pose[name] - angle) < 1e-10);
+    }
+  }
+});
+test('renovar la misma orden o su latido conserva el sentido de regreso del bucle', () => {
+  const { motion, sync } = live();
+  const frame = seq => ({ tipo: 'trama_dispositivo', id_vehiculo: 1, direccion: 'api → esp8266',
+    marca_temporal: new Date(now).toISOString(), trama: { tipo: seq ? 'latido' : 'orden', codigo: 11, ttl_ms: 800, seq } });
+  assert.equal(sync.receive(frame(0)), true);
+  for (let i = 0; i < 40; i++) {
+    if (i % 10 === 0) assert.equal(sync.receive(frame(i + 1)), true);
+    motion.step(.05);
+  }
+  const returning = { ...motion.pose };
+  assert.equal(motion.code, 11);
+  assert.equal(sync.receive(frame(100)), true);
+  motion.step(.05);
+  assert.ok(motion.pose.boom < returning.boom, 'El latido no debe volver a levantar el brazo');
+  const held = { ...motion.pose };
+  motion.hold(11); motion.step(.05);
+  assert.ok(motion.pose.boom < held.boom, 'Repetir la entrada mantenida debe conservar la bajada');
+  motion.stop();
+  const stopped = { ...motion.pose };
+  motion.step(.05); assert.deepEqual(motion.pose, stopped);
+  motion.hold(11); motion.step(.05);
+  assert.ok(motion.pose.boom > stopped.boom, 'Una pulsación nueva vuelve a su dirección inicial');
 });
 test('los ajustes individuales del gemelo no arrastran las demás articulaciones', () => {
   const m = new TwinMotion(), initial = { ...m.pose };

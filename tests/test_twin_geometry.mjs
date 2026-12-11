@@ -77,14 +77,16 @@ test('girar un padre no cambia las posiciones locales ni separa los hijos', () =
   assert.ok([bounds.min.x,bounds.max.x,bounds.min.y,bounds.max.y].every(Number.isFinite));
   model.root.traverse(node => { if (node.name.startsWith('piston_')) assert.ok(node.scale.y > 0 && Number.isFinite(node.scale.y)); });
 });
-test('agarrar y soltar desplazan el conjunto sin hundirlo ni separar los pasadores', () => {
+test('los bucles de agarrar y soltar desplazan el conjunto sin hundirlo ni separar los pasadores', () => {
   const model = createExcavator(), motion = new TwinMotion();
   const { rockerLength, linkLength } = model.root.userData.linkage;
   const initialHeight = model.nodes.bucket_pivot.getWorldPosition(new Vector3()).y;
   for (const code of [11, 12]) {
     motion.hold(code);
-    for (let i = 0; i < 80; i++) {
+    let highest = initialHeight;
+    for (let i = 0; i < 200; i++) {
       motion.step(.05); model.update(motion.pose);
+      highest = Math.max(highest, model.nodes.bucket_pivot.getWorldPosition(new Vector3()).y);
       assert.ok(new Box3().setFromObject(model.root).min.y >= -1e-8, 'El conjunto debe quedar sobre el suelo');
       const rockerEnd = model.nodes.bucket_bellcrank.localToWorld(new Vector3(rockerLength, 0, 0));
       const linkStart = model.nodes.bucket_link.getWorldPosition(new Vector3());
@@ -92,8 +94,6 @@ test('agarrar y soltar desplazan el conjunto sin hundirlo ni separar los pasador
       assert.ok(rockerEnd.distanceTo(linkStart) < 1e-8);
       assert.ok(linkEnd.distanceTo(model.nodes.bucket_link_eye.getWorldPosition(new Vector3())) < 1e-8);
     }
-    const height = model.nodes.bucket_pivot.getWorldPosition(new Vector3()).y;
-    if (code === 11) assert.ok(height > initialHeight + .02, 'Agarrar debe levantar el extremo del brazo');
-    else assert.ok(Math.abs(height - initialHeight) < 1e-8, 'Soltar debe devolver el brazo a su altura inicial');
+    assert.ok(highest > initialHeight + .02, 'El bucle debe levantar el extremo del brazo');
   }
 });
